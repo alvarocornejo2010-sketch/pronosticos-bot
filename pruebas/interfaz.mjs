@@ -195,7 +195,7 @@ for (const [ancho, alto] of ANCHOS) {
       const id = await p.locator('.fila[aria-expanded="true"]').first().getAttribute("data-id");
       const d = await p.evaluate(async (i) => (await fetch("/api/previa/" + i)).json(), id);
       const forma = d.forma_local.length + d.forma_visita.length, cara = d.cara_a_cara.length;
-      const titulos = () => p.evaluate(() => [...document.querySelectorAll(".detalle .det-bloque h2")].map((h) => h.firstChild.textContent));
+      const titulos = () => p.evaluate(() => [...document.querySelectorAll(".detalle .det-bloque h2")].map((h) => h.firstChild.textContent.trim()));
       if (forma) await p.locator(".detalle .eq-forma-fila").first().waitFor({ timeout: 15000 }).catch(() => {});
       else await p.waitForTimeout(500);
       const t = await titulos();
