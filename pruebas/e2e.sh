@@ -12,6 +12,7 @@
 # guarda lo que se elige y lo compara con la web (porra.py), los avisos de Mis
 # equipos llegan cifrados y firmados al servicio de avisos de mentira (avisos.mjs) y la
 # página de cada equipo trae su tabla, su fuerza, su forma y lo que dijo la web (equipos.py),
+# la previa de cada partido trae el cara a cara y la forma en casa / fuera (previa.py),
 # el historial de aciertos suma bien cada semana y tiene su página (resultados.py),
 # el calendario de Mis equipos es un .ics bien hecho que sigue a sus equipos (ics.py), la
 # limpieza del día borra lo caducado (limpieza.py) y el cron avisa a IndexNow de las páginas
@@ -156,6 +157,10 @@ node --no-warnings "$REPO/pruebas/avisos.mjs" "$P_W" "$P_INS" "$P_API" "$TMP/d1"
 echo "== Página de cada equipo"
 python3 "$REPO/pruebas/equipos.py" "$P_W" "$P_INS" "$TMP/d1" "$MAX_MS"
 (cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=equipos_dummy_secret python3 -c "import app; c = app.app.test_client(); r = c.get('/api/equipo/86').get_json(); assert r['estado'] == 'no_disponible', r; assert c.get('/equipo/86').status_code == 200; print('Flask: /api/equipo responde no_disponible y /equipo/86 es la web')")
+
+echo "== Previa de cada partido"
+python3 "$REPO/pruebas/previa.py" "$P_W" "$P_INS" "$TMP/d1" "$MAX_MS"
+(cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=previa_dummy_secret python3 -c "import app; r = app.app.test_client().get('/api/previa/123').get_json(); assert r['estado'] == 'no_disponible', r; print('Flask: /api/previa responde no_disponible')")
 
 echo "== Historial de aciertos"
 python3 "$REPO/pruebas/resultados.py" "$P_W" "$P_INS" "$TMP/d1" "$MAX_MS"

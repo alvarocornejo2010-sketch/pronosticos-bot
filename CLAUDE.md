@@ -252,7 +252,8 @@ en Render, `disponible: false`) y, solo en Cloudflare, `/api/cuenta/crear`,
 de temporada (en Render, `no_disponible`; ver "Tabla y proyección"). Y los avisos de
 Mis equipos: `/api/avisos` (la clave pública VAPID; en Render, `disponible: false`) y,
 solo en Cloudflare, `/api/avisos/alta` y `/api/avisos/baja` (POST; ver "Avisos de Mis
-equipos"). Y `/api/equipo/86`, la página de un equipo (en Render, `no_disponible`), y
+equipos"). Y `/api/previa/123`, el cara a cara y la forma en casa / fuera de un partido (en Render,
+`no_disponible`; ver "Cara a cara y forma"). Y `/api/equipo/86`, la página de un equipo (en Render, `no_disponible`), y
 `/equipo/86`, la web con su tarjeta (en Render, la web sin tarjeta; ver "Página de cada
 equipo"). Y el calendario de Mis equipos, solo en Cloudflare: `/api/calendario` (POST) y
 `/calendario/<clave>.ics` (ver "Calendario de Mis equipos"). Y `/privacidad`, la política
@@ -306,7 +307,8 @@ equipos), `push.js` (su cifrado y su firma, Web Push), `equipos.js` (la página 
 equipo), `calendario.js` (el calendario `.ics` de Mis equipos), `limpieza.js` (la limpieza
 del día: sesiones y calendarios caducados), `ligas.js` (la página de cada liga), `indexnow.js`
 (el aviso a los buscadores de las páginas nuevas), `resultados.js` (el historial de aciertos),
-`porra.js` (la porra contra el modelo) e `index.js` (rutas).
+`porra.js` (la porra contra el modelo), `previa.js` (el cara a cara y la forma de cada partido) e
+`index.js` (rutas).
 
 **El ritmo lo marca la CPU.** El plan gratis da 10 ms por ejecución y leer el
 JSON de la API cuesta ~7 ms por MB, así que en vez de una pasada de 40
@@ -464,7 +466,7 @@ hasta que termina, `versiones` sale vacío. El total y las ligas no se tocan.
   en menos de un minuto: una petición web no puede durar lo que una pasada;
 - el registro en vivo (`/api/registro`), las visitas (`/visitas`), la tabla con
   su proyección (`/api/tabla/PD`), los avisos de Mis equipos (`/api/avisos`), la
-  página de cada equipo (`/api/equipo/86`), el calendario de Mis equipos
+  página de cada equipo (`/api/equipo/86`), la previa de cada partido (`/api/previa/123`), el calendario de Mis equipos
   (`/calendario/<clave>.ics`), el historial de aciertos (`/api/resultados`), el texto ya
   escrito de `/partido/123`, `/equipo/86`, `/liga/PD` y `/resultados` y el aviso a los
   buscadores (IndexNow) solo existen aquí.
@@ -669,6 +671,31 @@ recalcular, con la siguiente descarga de su calendario.
   jornadas, menos de 5); el puesto de su ataque y su defensa es entre los equipos de la
   tabla de hoy. En Render no hay tabla, fuerza ni registro: la página enseña solo sus
   partidos.
+
+## Cara a cara y forma (dic 2026)
+
+Dos bloques más en el detalle de cada partido, después de los mercados y antes de "Cómo se
+calculó": **Forma en casa / fuera** (los 5 últimos partidos de liga del local en casa y de la
+visita fuera, G/E/P con el marcador, con `htmlFormaEquipo`) y **Cara a cara** (los 6 últimos
+enfrentamientos de liga entre los dos, en cualquier campo, con la fecha, quién jugó de local y
+el marcador, y el resumen G-E-P del local de hoy).
+
+- **`/api/previa/123`** (`worker/previa.js`) se monta en cada petición con lo que ya hay en D1,
+  sin pedir nada a la API: el partido (`partidos`), las listas compactas de su liga de las tres
+  temporadas del modelo (`partidos_liga` `PD:previa2`, `PD:previa` y `PD:actual`, solo las de
+  `FORMATO_LISTAS`) y la tabla de esa liga (`tabla:PD`) para los nombres de los rivales. Unos
+  30 KB de JSON, menos de 1 ms de CPU, con ETag y 304. Un partido que no está en la ventana da
+  404. **No va en `/api/estado`** (ya pesa ~100 KB): la web lo pide solo al abrir el detalle,
+  como mucho una vez cada 10 minutos por partido (`previas` y `cargarPrevia` en `app.js`).
+- **En la Champions** la liga de cada equipo sale de las tablas (como en `equipos.js`): la forma
+  de cada uno es la de su liga, y cara a cara solo si los dos son de la misma. Un equipo que no
+  está en ninguna tabla se queda sin forma. Un bloque sin datos no se pinta.
+- **Lo que no sabe:** solo partidos de liga, y solo los de las tres temporadas que guarda D1
+  (sin la de antes de la anterior si la API no la da). Un rival que ya no está en la tabla de hoy
+  (un descendido) sale sin nombre ("su rival").
+- Lo prueban `pruebas/previa.py` (recalcula todo leyendo las listas de la D1 local) e
+  `interfaz.mjs` (los bloques salen si hay datos y no si no). En Render, `no_disponible` y la web
+  no enseña los bloques.
 
 ## Historial de aciertos (oct 2026)
 
@@ -2163,7 +2190,9 @@ Environment).
     enteros de la web; ninguno se repite ni falta; una estrella nueva trae solo sus
     partidos; el resultado llega una vez; un 410 borra la suscripción; las altas raras
     no entran; la baja pide `auth`; el panel lo cuenta; y la CPU de cada pasada de
-    avisos. Que la página de cada equipo trae su fila de la tabla, su ataque y su defensa
+    avisos. Que la previa de cada partido (`/api/previa/123`) trae el cara a cara y la forma en casa y
+    fuera que salen de las listas de D1, con ETag, 404 y lo de la Champions (`previa.py`). Que la
+    página de cada equipo trae su fila de la tabla, su ataque y su defensa
     (los del modelo, con su puesto), su forma (la de la caché) y lo que dijo la web de un
     partido suyo con resultado, con ETag, 404 para uno que no existe, su tarjeta y su texto en
     `/equipo/86`, el marcador en `/partido/123` de un partido terminado, la página de su liga

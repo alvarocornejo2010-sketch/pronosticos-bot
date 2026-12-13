@@ -17,6 +17,8 @@
 //                     que sigue, descargar y borrar (cuentas.js)
 //   /api/avisos[/alta|/baja]  los avisos de Mis equipos: la clave VAPID, suscribirse
 //                     con los equipos que sigue y darse de baja (avisos.js)
+//   /api/previa/123   la previa de un partido: el cara a cara y la forma en casa / fuera
+//                     (previa.js)
 //   /api/equipo/86    un equipo: su tabla, su fuerza, su forma y lo que dijo la web
 //                     de sus últimos partidos; /equipo/86, la web con su tarjeta (equipos.js)
 //   /api/calendario   POST: crear el calendario de Mis equipos o cambiarle los equipos;
@@ -46,6 +48,7 @@ import { Cuentas, RUTAS_CUENTA } from "./cuentas.js";
 import { CODIGOS_TABLA } from "./tablas.js";
 import { RUTAS_AVISOS, atenderAvisos } from "./avisos.js";
 import { apiEquipo, paginaEquipo } from "./equipos.js";
+import { apiPrevia } from "./previa.js";
 import { RUTAS_CALENDARIO, atenderCalendario, servirCalendario } from "./calendario.js";
 import { paginaLiga } from "./ligas.js";
 import { apiResultados, paginaResultados } from "./resultados.js";
@@ -249,6 +252,7 @@ export default {
     const enlace = url.pathname.match(/^\/partido\/(\d{1,12})\/?$/);
     const tabla = url.pathname.match(/^\/api\/tabla\/([A-Z0-9]{2,4})$/);
     const equipo = url.pathname.match(/^\/(api\/)?equipo\/(\d{1,9})\/?$/);
+    const previa = url.pathname.match(/^\/api\/previa\/(\d{1,12})$/);
     const calendario = url.pathname.match(/^\/calendario\/([a-z2-7]{26})\.ics$/);
     const liga = url.pathname.match(/^\/liga\/([A-Z0-9]{2,4})\/?$/);
     const resultados = url.pathname.match(/^\/resultados(?:\/(\d{4}-\d{2}-\d{2}))?\/?$/);
@@ -260,6 +264,10 @@ export default {
           return d.estado === "listo" ? condicional(request, JSON.stringify(d)) : json(d, 404);
         }
         : (almacen) => paginaEquipo(request, env, almacen, Number(equipo[2]))))
+      || (previa && (async (almacen) => {
+        const d = await apiPrevia(almacen, Number(previa[1]));
+        return d.estado === "listo" ? condicional(request, JSON.stringify(d)) : json(d, 404);
+      }))
       || (calendario && ((almacen) => servirCalendario(request, env, almacen, calendario[1])))
       || (liga && ((almacen) => paginaLiga(request, env, almacen, liga[1])))
       || (resultados && ((almacen) => paginaResultados(request, env, almacen, resultados[1] || null)))
