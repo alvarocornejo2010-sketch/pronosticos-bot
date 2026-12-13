@@ -5,13 +5,14 @@
 // línea: si algún día se colara HTML ajeno por un fallo de escapado, un <script> o un
 // onerror= inyectados no se ejecutarían.
 import "./js/errores.js";
-import { G } from "./js/base.js";
+import { G, estiloTramo } from "./js/base.js";
 import { estadoBarra, estadoCorto, paneLigas, panePan } from "./js/dom.js";
 import { render } from "./js/render.js";
 import { abrirEnlazado, iniciarInteraccion } from "./js/interaccion.js";
 import { enviarVisitas, iniciarVisitas } from "./js/visitas.js";
 import { iniciarInstalar } from "./js/instalar.js";
-import { botonCuenta, cargarCuenta, iniciarCuenta } from "./js/cuenta.js";
+import { botonCuenta, cargarCuenta, cuenta, iniciarCuenta } from "./js/cuenta.js";
+import { htmlCuota } from "./js/fila.js";
 import { prepararAvisos } from "./js/avisos.js";
 import { calendarioAlDia } from "./js/calendario.js";
 
@@ -23,7 +24,7 @@ iniciarInstalar();
 iniciarCuenta();
 
 // Para las pruebas (pruebas/interfaz.mjs): con módulos, el estado ya no es global.
-window.__web = { G, render };
+window.__web = { G, render, estiloTramo, htmlCuota, get cuenta() { return cuenta; } };
 
 
 // ==========================================

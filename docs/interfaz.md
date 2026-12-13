@@ -51,7 +51,8 @@ football-data.org, así que todo lo que entra pasa por `esc()`.
   módulo que aún no se ha cargado por una importación circular, la web se queda en blanco
   ("Cannot access ... before initialization"). Por eso `$` y los elementos de la página viven
   en `dom.js` y los iconos en `iconos.js`, sin imports.
-- Las pruebas llegan al estado con `window.__web` (`{ G, render }`), que pone `app.js`.
+- Las pruebas llegan al estado con `window.__web` (`G`, `render`, `cuenta` y las dos funciones que
+  usa `interfaz.mjs`), que pone `app.js`.
 - Partido en dic 2026 con un script que movió cada sentencia tal cual (comprobado: todas las
   del `app.js` de antes están en algún módulo) y con capturas de 20 vistas en escritorio y en
   móvil, iguales antes y después. Un módulo nuevo va en `public/js/` (Flask los sirve todos,

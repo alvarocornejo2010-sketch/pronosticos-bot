@@ -121,7 +121,7 @@ function htmlVeredicto(p) {
 // casa no se quedara margen (las casas pagan menos). Sale del entero que se enseña,
 // para que la cuenta cuadre a la vista: 56 % es 1.79.
 function cuotaJusta(v) { return v >= 1 ? (100 / v).toFixed(2) : "—"; }
-function htmlCuota(v) {
+export function htmlCuota(v) {
   return '<small class="cuota" title="Cuota justa: 100 / ' + v + '">cuota ' + cuotaJusta(v) + '</small>';
 }
 
