@@ -58,7 +58,7 @@ const MAX_ERRORES = 3;
 // Los archivos de la web (public/app.js y public/js/*.js, sin .js): pruebas/paginas.mjs
 // comprueba que la lista es la de la carpeta. Un error de antes de los módulos llega sin
 // archivo y se cuenta como antes (tipo:línea).
-export const ARCHIVOS_WEB = new Set(["app", "avisos", "barra", "base", "calendario", "centro", "cuenta", "equipo", "errores", "fila", "iconos", "instalar", "interaccion", "ligas", "panorama", "porra", "previa", "probabilidades", "render", "resultados", "rutas", "tabla", "utilidades", "visitas"]);
+export const ARCHIVOS_WEB = new Set(["app", "avisos", "barra", "base", "calendario", "centro", "cuenta", "dom", "equipo", "errores", "fila", "iconos", "instalar", "interaccion", "ligas", "panorama", "porra", "previa", "probabilidades", "render", "resultados", "rutas", "tabla", "utilidades", "visitas"]);
 
 // De dónde llega la gente, por el dominio de la página anterior. WhatsApp y las
 // demás apps de mensajería casi nunca lo dicen: lo que llega de ahí cuenta como
