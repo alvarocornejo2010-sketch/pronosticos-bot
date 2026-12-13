@@ -1,4 +1,4 @@
-// El planificador: lo que en app.py son los hilos de fondo. Aquí no hace falta
+// El planificador: lo que eran los hilos de fondo del app.py de Render (ya quitados). Aquí no hace falta
 // keep-alive (un Worker no se duerme) y el reloj es el cron de Cloudflare, que
 // llama a tick() cada minuto. Cada vez decide si hay algo que hacer: primero
 // actualizar la web, luego los avisos de Mis equipos (avisos.js) si toca, y solo con
@@ -19,7 +19,7 @@ import { avisarBuscadores, tocaIndexnow } from "./indexnow.js";
 
 const DOCS_CONTROL = ["resumen", "validacion_resumen", "pedido_forzar", "pedido_validar", "tablas_resumen",
   "avisos_resumen", "limpieza", "indexnow"];
-// Un error se reintenta a los 5 minutos, como el tick de app.py, no a cada minuto.
+// Un error se reintenta a los 5 minutos, como el tick que tenía el app.py de Render, no a cada minuto.
 const MINUTOS_REINTENTO_ERROR = 5;
 // Si una ejecución muere a medias (CPU, despliegue), el candado caduca solo.
 // Tiene que durar más que la pasada más larga: unas 10 peticiones con su pausa
@@ -42,7 +42,7 @@ function aplicarEscala(aj, muertes) {
 export const FALTA_TOKEN = "Falta el secreto FOOTBALL_DATA_TOKEN. Añádelo en Cloudflare: "
   + "Workers & Pages → pronosticos-bot → Settings → Variables and Secrets";
 
-// ¿Toca actualizar? Lo mismo que _toca_actualizar en app.py. "actualizando" al
+// ¿Toca actualizar? Lo mismo que hacía _toca_actualizar en el app.py de Render (ya quitado). "actualizando" al
 // empezar un minuto quiere decir que la pasada anterior se quedó sin presupuesto
 // (o se cortó): continuar no es rehacer trabajo y no espera.
 export function tocaActualizar(resumen, aj, ahora) {

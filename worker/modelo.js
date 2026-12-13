@@ -1,4 +1,4 @@
-// El modelo, el mismo de app.py: fuerzas de ataque y defensa de cada equipo
+// El modelo, el mismo de modelo.py: fuerzas de ataque y defensa de cada equipo
 // con un filtro de Kalman de sus goles y sus tiros a puerta (ajustarFuerzas, con
 // casarTiros y filasTiros para los tiros), Poisson con la corrección de
 // Dixon-Coles para el 1X2 (RHO_EMPATES) y los mercados de goles con el total de
@@ -7,7 +7,7 @@
 //
 // Cada función hace las mismas operaciones y en el mismo orden que su gemela de
 // Python, así que salen los mismos números. test_paridad.py lo comprueba con
-// miles de casos: si cambias algo aquí, cámbialo también en app.py.
+// miles de casos: si cambias algo aquí, cámbialo también en modelo.py.
 
 import {
   ATAQUE_DESCENDIDO, ATAQUE_RECIEN_LLEGADO, DEFENSA_DESCENDIDO, DEFENSA_RECIEN_LLEGADO, DIVISION_TIROS,
@@ -120,7 +120,7 @@ const pc = (v) => redondear(v * 100, 2);
 // Fuerzas: ataque y defensa ajustados por el rival
 // ------------------------------------------
 // ------------------------------------------
-// exp y log exactas (exp_exacto y log_exacto en app.py)
+// exp y log exactas (exp_exacto y log_exacto en modelo.py)
 // ------------------------------------------
 // Con sumas, productos y divisiones (y la potencia de 2, exacta): Math.exp y math.exp
 // de Python pueden diferir en el último bit, y el filtro de Kalman encadena cientos.
@@ -183,7 +183,7 @@ function campos(linea, n) {
 }
 
 // [[día, local, visita, gl, gv, tiros a puerta local, visita], ...] de un CSV de
-// resultados de football-data.co.uk (filas_tiros en app.py, mismas reglas).
+// resultados de football-data.co.uk (filas_tiros en modelo.py, mismas reglas).
 export function filasTiros(texto) {
   const lineas = texto.replace(/\r/g, "").split("\n");
   const cab = lineas[0].split(",").map((c) => c.trim().replace(/^﻿/, ""));
@@ -222,7 +222,7 @@ export function filasTiros(texto) {
 }
 
 // La lista de partidos compactos con los tiros a puerta de cada uno cuando
-// football-data.co.uk los trae (casar_tiros en app.py, mismo orden): cada equipo toma
+// football-data.co.uk los trae (casar_tiros en modelo.py, mismo orden): cada equipo toma
 // el nombre que más veces le dan los partidos que solo pueden ser uno (mismo marcador el
 // mismo día, o uno antes o después), y cada partido, el del mismo cruce y marcador más
 // cercano a menos de 4 días.
@@ -291,7 +291,7 @@ export function casarTiros(partidos, filas) {
   return out;
 }
 
-// El CSV de una temporada de una liga (url_tiros en app.py).
+// El CSV de una temporada de una liga (url_tiros en datos.py).
 export function urlTiros(base, codigo, season) {
   const s = season % 100;
   const dos = (x) => String(x).padStart(2, "0");
@@ -299,7 +299,7 @@ export function urlTiros(base, codigo, season) {
 }
 
 // ------------------------------------------
-// Fuerzas: un filtro de Kalman, partido a partido (ajustar_fuerzas en app.py)
+// Fuerzas: un filtro de Kalman, partido a partido (ajustar_fuerzas en modelo.py)
 // ------------------------------------------
 // Ataque y defensa de todos los equipos de una liga con sus partidos de la temporada
 // anterior y lo jugado de esta ([[día, local, visita, gl, gv(, tiros local, visita)], ...]),
@@ -549,7 +549,7 @@ export function calcularPoisson(gla, gvi, limite = LIMITE_GOLES) {
 // la media de la liga, el reparto entre los dos equipos del 1X2 y la misma
 // corrección de los marcadores bajos.
 // Las probabilidades de 0, 1, 2... goles de un equipo con el 0 un MENOS_CEROS más bajo;
-// lo que pierde va a los demás, en proporción (_menos_ceros de app.py). Cambia p.
+// lo que pierde va a los demás, en proporción (_menos_ceros de modelo.py). Cambia p.
 function menosCeros(p) {
   const p0 = p[0];
   if (p0 >= 1) return p;
@@ -604,7 +604,7 @@ export function mercadosDeGoles(xgLocal, xgVisita, promedioLiga, limite = LIMITE
   }
   // los tres marcadores más probables, sin ordenar la rejilla entera. Con los goles
   // esperados en una proporción exacta (1.0 y 2.0, 0.5 y 2.0...) hay marcadores con
-  // la misma probabilidad, que aquí y en app.py salen con una diferencia en el último
+  // la misma probabilidad, que aquí y en modelo.py salen con una diferencia en el último
   // bit: por debajo de EMPATE (relativo) cuentan como empate, y en un empate va
   // primero el que deja al visitante con menos goles (el 1-0 antes que el 0-1)
   const EMPATE = 1 + 1e-9;
@@ -640,13 +640,13 @@ export function mercadosDeGoles(xgLocal, xgVisita, promedioLiga, limite = LIMITE
 // Champions
 // ------------------------------------------
 // Ataque y defensa de un equipo en su liga nacional (fuerzaEquipo), atenuados:
-// la parte de fuerzas_champions de app.py que no pide nada.
+// la parte de fuerzas_champions de datos.py que no pide nada.
 export function fuerzasDesdeLiga(f) {
   const b = EXPONENTE_FUERZA_CHAMPIONS;
   return { ataque: f.ataque ** b, defensa: f.defensa ** b, muestra: f.partidos };
 }
 
-// Historial en la Champions (historial_champions en app.py): lo que un equipo
+// Historial en la Champions (historial_champions en datos.py): lo que un equipo
 // marcó y encajó en sus partidos de Champions de esta temporada y la anterior,
 // y lo que se esperaba de él: la media de la Champions de esa temporada por la
 // escala, por su nivel de liga y entre el del rival (al revés para lo encajado).

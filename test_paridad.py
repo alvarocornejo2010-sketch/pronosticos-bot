@@ -1,6 +1,6 @@
 """
 Comprueba que el modelo del Worker de Cloudflare (worker/) da los mismos
-números que el de app.py y validacion.py, que es el que miden afinar_liga.py y
+números que el de modelo.py, datos.py y validacion.py, que es el que miden afinar_liga.py y
 afinar_champions.py. Si tocas el modelo en un lado y no en el otro, esto falla.
 
 Compara:
@@ -35,17 +35,15 @@ import random
 import subprocess
 import sys
 
-# app.py exige estas variables al importarse; aquí no se pide nada a la API.
-os.environ.setdefault("FOOTBALL_DATA_TOKEN", "sin_uso_en_este_script")
-os.environ.setdefault("UPDATE_SECRET", "test_paridad_dummy_secret")
-
-import app          # noqa: E402
+import datos  # noqa: E402
+import modelo  # noqa: E402
+import app  # noqa: E402
 import validacion   # noqa: E402
 
 # Aquí no se baja nada: los tiros a puerta de los casos van ya en sus listas (y la
 # Champions ajusta sus ligas sin ellos). La constante se compara con la del Worker.
-TIROS_BASE = app.TIROS_BASE
-app.TIROS_BASE = ""
+TIROS_BASE = datos.TIROS_BASE
+datos.TIROS_BASE = ""
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 N_PARTIDOS = 4000
@@ -80,8 +78,8 @@ const out = {
     PRIOR_AVG_LOCAL: c.PRIOR_AVG_LOCAL, PRIOR_AVG_VISITA: c.PRIOR_AVG_VISITA,
     DIAS_VALIDEZ_PRIOR: c.DIAS_VALIDEZ_PRIOR, LIMITE_GOLES: c.LIMITE_GOLES, RHO_EMPATES: c.RHO_EMPATES,
     ENCOGER_TOTAL: c.ENCOGER_TOTAL, MENOS_CEROS: c.MENOS_CEROS, LIGAS_ANO_NATURAL: [...c.LIGAS_ANO_NATURAL].sort(), DIAS_SEMANA: c.DIAS_SEMANA,
-    MAX_INTENTOS_VALIDACION: c.MAX_INTENTOS_VALIDACION, MAX_DIAS_BUSQUEDA: aj.maxDiasBusqueda,
-    HORAS_VALIDEZ_FIXTURES: aj.horasValidezFixtures, MIN_MINUTOS_ACTUALIZACION: aj.minMinutosActualizacion,
+    MAX_DIAS_BUSQUEDA: aj.maxDiasBusqueda,
+    HORAS_VALIDEZ_FIXTURES: aj.horasValidezFixtures,
     TZ: aj.tz,
   },
   fuerzas: casos.fuerzas.map(({ previa, actual, codigo, de_arriba, fuera, previa2 }) => {
@@ -286,7 +284,7 @@ def _casos(rnd):
                 {"gl": 0.0, "gv": 2.3, "prom": {"avg_local": 1.5, "avg_visita": 1.2}},
                 {"gl": 6.8, "gv": 0.01, "prom": {"avg_local": 1.6, "avg_visita": 1.1}},
                 {"gl": 1.3, "gv": 1.3, "prom": {"avg_local": 1.3, "avg_visita": 1.3}}]
-    ligas = list(app.FACTOR_LIGA) + ["ELC", "BSA", None]
+    ligas = list(modelo.FACTOR_LIGA) + ["ELC", "BSA", None]
     champions = []
     for k in range(N_CHAMPIONS):
         # rivales de su historial en la Champions, cada uno de una liga
@@ -379,7 +377,7 @@ def _casos_tiros(rnd):
             if rnd.random() < 0.08:
                 continue                                         # el CSV no lo trae (aún)
             d = p[0] + rnd.choice((0, 0, 0, 0, 1, -1))
-            f = app._EPOCA.fromordinal(app._EPOCA.toordinal() + d)
+            f = modelo._EPOCA.fromordinal(modelo._EPOCA.toordinal() + d)
             fecha = f"{f.day:02d}/{f.month:02d}/" + (f"{f.year}" if k % 2 else f"{f.year % 100:02d}")
             nom = lambda t: rnd.choice(dos_formas.get(t, [nombres[t]]))   # noqa: E731
             hst = "" if rnd.random() < 0.05 else str(p[3] + rnd.randint(0, 8))
@@ -398,47 +396,47 @@ def _casos_tiros(rnd):
             texto = texto.replace("\n", "\r\n")
         if k == 1:
             texto = "Div,Fecha,Local\nE0,01/01/2025,X"             # sin las columnas que hacen falta
-        en_validacion = [{"fecha": app._EPOCA.fromordinal(app._EPOCA.toordinal() + p[0]).isoformat() + "T15:00:00Z",
+        en_validacion = [{"fecha": modelo._EPOCA.fromordinal(modelo._EPOCA.toordinal() + p[0]).isoformat() + "T15:00:00Z",
                           "local": p[1], "visita": p[2], "gl": p[3], "gv": p[4]} for p in partidos]
         casos.append({"csv": texto, "lista": partidos, "partidos": en_validacion,
-                      "codigo": rnd.choice(list(app.DIVISION_TIROS)), "season": rnd.choice((2009, 2025, 2026, 2099))})
+                      "codigo": rnd.choice(list(modelo.DIVISION_TIROS)), "season": rnd.choice((2009, 2025, 2026, 2099))})
     return casos
 
 
 def _python(casos):
     fuerzas = []
     for c in casos["fuerzas"]:
-        fz = app.ajustar_fuerzas(c["previa"], c["actual"], codigo_liga=c["codigo"], de_arriba=c["de_arriba"],
+        fz = modelo.ajustar_fuerzas(c["previa"], c["actual"], codigo_liga=c["codigo"], de_arriba=c["de_arriba"],
                                  previa2=c["previa2"])
-        fuerzas.append(dict(fz, fuera=[app.fuerza_equipo(fz, t) for t in c["fuera"]],
-                            equipos_arriba=app.equipos_de_partidos(c["previa"])))
-    exactas = {"exp": [app.exp_exacto(x) for x in casos["exactas"]["exp"]],
-               "log": [app.log_exacto(x) for x in casos["exactas"]["log"]]}
+        fuerzas.append(dict(fz, fuera=[modelo.fuerza_equipo(fz, t) for t in c["fuera"]],
+                            equipos_arriba=modelo.equipos_de_partidos(c["previa"])))
+    exactas = {"exp": [modelo.exp_exacto(x) for x in casos["exactas"]["exp"]],
+               "log": [modelo.log_exacto(x) for x in casos["exactas"]["log"]]}
     tiros = []
     original_tiros = validacion._cargar_tiros
     try:
         for c in casos["tiros"]:
-            filas = app.filas_tiros(c["csv"])
+            filas = modelo.filas_tiros(c["csv"])
             validacion._cargar_tiros = lambda codigo, season: filas
-            app.TIROS_BASE = TIROS_BASE           # validacion._con_tiros solo baja si hay base
+            datos.TIROS_BASE = TIROS_BASE           # validacion._con_tiros solo baja si hay base
             try:
-                tiros.append({"filas": filas, "casados": app.casar_tiros(c["lista"], filas),
+                tiros.append({"filas": filas, "casados": modelo.casar_tiros(c["lista"], filas),
                               "con_tiros": validacion._con_tiros("PL", 2025, c["partidos"]),
-                              "url": app.url_tiros(c["codigo"], c["season"])})
+                              "url": datos.url_tiros(c["codigo"], c["season"])})
             finally:
-                app.TIROS_BASE = ""
+                datos.TIROS_BASE = ""
     finally:
         validacion._cargar_tiros = original_tiros
-    compactos = [app.partidos_compactos(app.solo_liga(ms)) for ms in casos["compactos"]]
+    compactos = [modelo.partidos_compactos(modelo.solo_liga(ms)) for ms in casos["compactos"]]
     partidos = []
     for c in casos["partidos"]:
-        xl, xv = app.calcular_xg_partido(c["local"], c["visita"], c["prom"])
-        partidos.append({"xg": [xl, xv], **app.calcular_poisson(xl, xv), **app.mercados_de_goles(xl, xv, c["prom"])})
-    sueltos = [{**app.calcular_poisson(c["gl"], c["gv"]), **app.mercados_de_goles(c["gl"], c["gv"], c["prom"])}
+        xl, xv = modelo.calcular_xg_partido(c["local"], c["visita"], c["prom"])
+        partidos.append({"xg": [xl, xv], **modelo.calcular_poisson(xl, xv), **modelo.mercados_de_goles(xl, xv, c["prom"])})
+    sueltos = [{**modelo.calcular_poisson(c["gl"], c["gv"]), **modelo.mercados_de_goles(c["gl"], c["gv"], c["prom"])}
                for c in casos["sueltos"]]
 
     champions = []
-    hoy = app.ahora().isoformat()
+    hoy = datos.ahora().isoformat()
     for k, c in enumerate(casos["champions"]):
         # fuerzas_champions de verdad, con la caché ya llena: no pide nada a la API
         # y su historial en la Champions, con la liga de cada rival ya en la caché
@@ -451,31 +449,31 @@ def _python(casos):
             if x["liga"]:
                 # su liga en la caché, como la dejan obtener_prior_liga y obtener_promedio_liga:
                 # obtener_fuerzas_liga ajusta las fuerzas sin pedir nada
-                season = app.temporada_actual(x["liga"])
+                season = datos.temporada_actual(x["liga"])
                 cache["ligas"][x["liga"]] = dict(x["prom"], actualizado=hoy)
                 cache["partidos_liga"][x["liga"] + ":actual"] = {"temporada": season, "partidos": x["actual"],
-                                                                "actualizado": hoy, "formato": app.FORMATO_LISTAS}
+                                                                "actualizado": hoy, "formato": modelo.FORMATO_LISTAS}
                 if x["previa"]:
                     cache["partidos_liga"][x["liga"] + ":previa"] = {"temporada": season - 1, "partidos": x["previa"],
-                                                                    "actualizado": hoy, "formato": app.FORMATO_LISTAS}
+                                                                    "actualizado": hoy, "formato": modelo.FORMATO_LISTAS}
                     # y la de antes, ya bajada (obtener_previa2_liga no pide nada)
                     cache["partidos_liga"][x["liga"] + ":previa2"] = {"temporada": season - 2, "partidos": x["previa2"],
-                                                                     "actualizado": hoy, "formato": app.FORMATO_LISTAS}
-                if x["liga"] in app.LIGA_DE_ARRIBA:
+                                                                     "actualizado": hoy, "formato": modelo.FORMATO_LISTAS}
+                if x["liga"] in modelo.LIGA_DE_ARRIBA:
                     # la temporada anterior de la liga de arriba, ya bajada (y vacía:
                     # ninguno de sus equipos juega aquí)
-                    sup = app.LIGA_DE_ARRIBA[x["liga"]]
-                    s_sup = app.temporada_actual(sup) - 1
+                    sup = modelo.LIGA_DE_ARRIBA[x["liga"]]
+                    s_sup = datos.temporada_actual(sup) - 1
                     cache["priors"][sup] = {"avg_local": 1.5, "avg_visita": 1.2, "temporada": s_sup, "actualizado": hoy}
                     cache["partidos_liga"][sup + ":previa"] = {"temporada": s_sup, "partidos": [], "actualizado": hoy,
-                                                               "formato": app.FORMATO_LISTAS}
+                                                               "formato": modelo.FORMATO_LISTAS}
             cache["ligas"]["CL"] = dict(c["cl"], historial={str(tid): x["hist_actual"]}, actualizado=hoy)
             if c["previa"]:
                 cache["priors"]["CL"] = dict(c["previa"], historial={str(tid): x["hist_previa"]}, actualizado=hoy)
-            return app.fuerzas_champions(tid, cache)
+            return datos.fuerzas_champions(tid, cache)
         fl = fuerzas_cl(c["local"])
         fv = fuerzas_cl(c["visita"])
-        champions.append({"local": fl, "visita": fv, "xg": list(app.calcular_xg_champions(fl, fv, c["cl"]))})
+        champions.append({"local": fl, "visita": fv, "xg": list(modelo.calcular_xg_champions(fl, fv, c["cl"]))})
 
     vals = []
     original = validacion._cargar_temporada
@@ -486,7 +484,7 @@ def _python(casos):
             temporadas = {(c["codigo"], c["season"] - 1): c["previa"], (c["codigo"], c["season"]): c["ultima"],
                           (c["codigo"], c["season"] - 2): c["previa2"]}
             if c.get("arriba"):
-                temporadas[(app.LIGA_DE_ARRIBA[c["codigo"]], c["season"] - 1)] = c["arriba"]
+                temporadas[(modelo.LIGA_DE_ARRIBA[c["codigo"]], c["season"] - 1)] = c["arriba"]
             validacion._cargar_temporada = lambda codigo, season: temporadas.get((codigo, season), [])
             vals.append(validacion.validar_liga(c["codigo"], c["nombre"], c["season"]))
         vals_cl = []
@@ -508,7 +506,7 @@ def _python(casos):
         validacion._cargar_temporada = original
         validacion._cargar_tiros = original_tiros
 
-    constantes = {k: getattr(app, k) for k in (
+    constantes = {k: getattr(modelo if hasattr(modelo, k) else datos, k) for k in (
         "LIGAS", "TORNEOS", "FACTOR_LIGA", "FACTOR_OTRA_LIGA", "EXPONENTE_FUERZA_CHAMPIONS", "K_HISTORIAL_CHAMPIONS",
         "DIAS_VALIDEZ_LIGA_EQUIPO", "HORAS_VALIDEZ_LIGA", "HORAS_VALIDEZ_PREDICCION", "KALMAN_DERIVA",
         "KALMAN_INICIO", "KALMAN_TEMPORADA", "KALMAN_NUEVO", "PESO_TIROS", "EXPONENTE_FUERZAS", "DIVISION_TIROS",
@@ -520,12 +518,10 @@ def _python(casos):
         "LIMITE_GOLES", "RHO_EMPATES", "ENCOGER_TOTAL", "MENOS_CEROS", "DIAS_SEMANA", "MAX_DIAS_BUSQUEDA",
         "HORAS_VALIDEZ_FIXTURES")}
     constantes.update({
-        "ESCALA_CHAMPIONS": list(app.ESCALA_CHAMPIONS),
-        "LIGAS_ANO_NATURAL": sorted(app.LIGAS_ANO_NATURAL),
-        "MAX_INTENTOS_VALIDACION": app.MAX_INTENTOS_VALIDACION,
-        "MIN_MINUTOS_ACTUALIZACION": app.MIN_INTERVALO_ACTUALIZACION.total_seconds() / 60,
+        "ESCALA_CHAMPIONS": list(modelo.ESCALA_CHAMPIONS),
+        "LIGAS_ANO_NATURAL": sorted(datos.LIGAS_ANO_NATURAL),
         "TIROS_BASE": TIROS_BASE,
-        "TZ": app._TZ_NOMBRE,
+        "TZ": datos._TZ_NOMBRE,
     })
     redondeo = [round(x, n) for x, n in casos["redondeo"]]
     return {"constantes": constantes, "fuerzas": fuerzas, "exactas": exactas, "tiros": tiros,

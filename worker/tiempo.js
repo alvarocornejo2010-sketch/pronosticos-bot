@@ -1,5 +1,5 @@
 // Fechas en la zona horaria de referencia (America/Lima por defecto), para que
-// "hoy" signifique lo mismo que en app.py: Cloudflare corre en UTC y a partir de
+// "hoy" signifique lo mismo que en datos.py: Cloudflare corre en UTC y a partir de
 // las 19:00 de Lima ya sería mañana.
 
 const UTC_MENOS_5 = -300;   // minutos. Perú no tiene horario de verano.
@@ -25,7 +25,7 @@ function zona(tz) {
       });
       formato.format(0);
     } catch {
-      // como app.py sin tzdata: UTC-5 fijo, que para Perú es exacto todo el año
+      // como datos.py sin tzdata: UTC-5 fijo, que para Perú es exacto todo el año
       console.warn(`No se encontró la zona '${tz}'. Usando UTC-5 fijo.`);
       formato = null;
     }

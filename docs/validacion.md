@@ -37,10 +37,11 @@ daba de +0.7 % (Championship) a +12.0 % (Primeira).
   vale `round` con "Matchday"). En la app, desde el modelo 3, también
   (`solo_liga`, ver "El modelo" en `docs/modelo.md`).
 
-`validacion.py` corre ese mismo backtest walk-forward **dentro de la app**
-(`/validar?token=...`, resultado en `/api/validacion`): importa
+`validacion.py` corre ese mismo backtest walk-forward con el modelo que se publica
+(`validacion.correr_validacion()`, resultado en `validacion.json`, que sirve `/api/validacion`;
+en Cloudflare lo hace `worker/validacion.js`, lanzado por su cron o por `/validar?token=...`): importa
 `ajustar_fuerzas`, `calcular_xg_partido`, `calcular_poisson` y
-`mercados_de_goles` de `app` en vez de reimplementarlos, para no validar una
+`mercados_de_goles` de `modelo` (y las descargas, de `datos`) en vez de reimplementarlos, para no validar una
 copia desincronizada del modelo desplegado. Recorre la temporada día a día: las
 fuerzas de cada día salen del filtro con las dos temporadas de antes (la de antes de la
 anterior si la API la da, como en producción) y lo jugado en días anteriores, con los tiros a

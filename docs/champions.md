@@ -67,7 +67,7 @@ Brier de 0.5414 a 0.5384 (-0.0030 ± 0.0012, -2.4 se), mejor en las cuatro; las 
 vueltas: el exponente de 0.77 a 0.80, K de 66 a 75, la escala de (0.90, 0.90) a (0.92, 0.91) y
 los niveles 0.02 como mucho. La media de la Champions anclada con K 200 acierta más que con 50
 (Brier 0.5381 frente a 0.5393), así que va con el mismo `K_LIGA`. Con todo eso, la fórmula de
-`app.py` da el Brier del ajuste (0.5293 frente a 0.5292 en la muestra).
+`modelo.py` da el Brier del ajuste (0.5293 frente a 0.5292 en la muestra).
 
 Con la fuerza de liga del modelo 5, mejor medida que la de antes, la liga sola ya daba
 casi lo que daban liga e historial juntos, y el historial aportaba menos (-0.0049 ±
@@ -78,7 +78,7 @@ antes) se probaron otras dos formas de medir el historial: frente a la media de
 la Champions sin mirar a los rivales y frente a lo que decía el modelo
 completo; la elegida les ganaba por unos 2 se. La fórmula de producción
 reproduce la del estudio (Brier 0.5343 frente a 0.5344 en la muestra). Lo
-esperado del historial usa los niveles y la escala de `app.py`, así que se
+esperado del historial usa los niveles y la escala de `modelo.py`, así que se
 ajustan dando vueltas hasta que no se mueven (con la fuerza nueva, tres
 vueltas: la escala bajó de 0.92 a 0.90 y K subió de 46 a 54).
 

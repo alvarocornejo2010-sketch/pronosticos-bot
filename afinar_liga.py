@@ -1,5 +1,5 @@
 """
-Mide y afina el modelo de liga de app.py con resultados reales: las fuerzas
+Mide y afina el modelo de liga de modelo.py con resultados reales: las fuerzas
 (ajustar_fuerzas, modelo 7: un filtro de Kalman con KALMAN_DERIVA, KALMAN_INICIO,
 KALMAN_TEMPORADA y KALMAN_NUEVO que empieza en la temporada de antes de la anterior,
 los tiros a puerta con PESO_TIROS y EXPONENTE_FUERZAS, y los priors de los recién
@@ -26,7 +26,7 @@ Dos grupos de temporadas, para no elegir y juzgar con los mismos partidos:
   prueba   2021/22 en adelante: solo se mira el resultado.
 
 Uso:
-    python afinar_liga.py             # el modelo de app.py frente al modelo 6 (el mismo
+    python afinar_liga.py             # el modelo de modelo.py frente al modelo 6 (el mismo
                                       # filtro con dos temporadas y K_LIGA 50), al 5 (el
                                       # ajuste de goles pesados por antigüedad) y a
                                       # bet365, por liga y por temporada (~1 min)
@@ -39,11 +39,11 @@ Uso:
                                       # a mitad de temporadas pasadas, contra
                                       # cómo acabaron (~1 min)
 
-La evaluación usa las funciones de app.py (ajustar_fuerzas, calcular_poisson,
+La evaluación usa las funciones de modelo.py (ajustar_fuerzas, calcular_poisson,
 mercados_de_goles) y el recorrido de validacion.py, no una copia. La búsqueda usa
 una gemela incremental del mismo filtro (_kalman), que recorre cada temporada una
 vez en vez de rehacer el filtro cada día; al final comprueba que da lo mismo que
-app.py. Los modelos 6 (MODELO6, con la gemela) y 5 (_fuerzas_np y MODELO5) viven aquí, solo
+modelo.py. Los modelos 6 (MODELO6, con la gemela) y 5 (_fuerzas_np y MODELO5) viven aquí, solo
 para comparar.
 
 Ojo con los nombres: openfootball cambió su forma de escribirlos en 2020/21
@@ -71,11 +71,7 @@ import numpy as np
 import requests
 from scipy.stats import poisson
 
-# app.py exige estas variables al importarse; aquí no se pide nada a football-data.
-os.environ.setdefault("FOOTBALL_DATA_TOKEN", "sin_uso_en_este_script")
-os.environ.setdefault("UPDATE_SECRET", "afinar_liga_dummy_secret")
-
-import app          # noqa: E402
+import modelo  # noqa: E402
 import validacion   # noqa: E402
 
 URL = "https://raw.githubusercontent.com/openfootball/football.json/master/{t}/{f}.json"
@@ -223,15 +219,15 @@ def filas_fd():
             resp.raise_for_status()
             with open(ruta, "wb") as f:
                 f.write(resp.content)
-        quiero = set(app.DIVISION_TIROS.values())
+        quiero = set(modelo.DIVISION_TIROS.values())
         _FILAS_FD = defaultdict(list)
         with open(ruta, encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r["Division"] not in quiero or _num(r["FTHome"]) is None:
                     continue
                 _FILAS_FD[r["Division"]].append({
-                    "fecha": r["MatchDate"], "local": app.clave_tiros(r["HomeTeam"]),
-                    "visita": app.clave_tiros(r["AwayTeam"]),
+                    "fecha": r["MatchDate"], "local": modelo.clave_tiros(r["HomeTeam"]),
+                    "visita": modelo.clave_tiros(r["AwayTeam"]),
                     "gl": int(float(r["FTHome"])), "gv": int(float(r["FTAway"])),
                     "pl": _num(r["HomeTarget"]), "pv": _num(r["AwayTarget"]),
                     "o": (_num(r["OddHome"]), _num(r["OddDraw"]), _num(r["OddAway"]))})
@@ -254,7 +250,7 @@ def _casar(codigo):
     menos de 400 (las fechas de mentira de la vuelta de 2019/20)."""
     if codigo in _CASADOS:
         return _CASADOS[codigo]
-    filas = filas_fd()[app.DIVISION_TIROS[codigo]]
+    filas = filas_fd()[modelo.DIVISION_TIROS[codigo]]
     por_marcador = defaultdict(list)
     for r in filas:
         por_marcador[(r["fecha"], r["gl"], r["gv"])].append(r)
@@ -298,7 +294,7 @@ def cargar(codigo, season):
     football-data.co.uk los tiene, sus tiros a puerta (pl, pv) y las cuotas de bet365
     (cuotas: 1, X, 2)."""
     p = _cargar_base(codigo, season)
-    if p is None or codigo not in app.DIVISION_TIROS:
+    if p is None or codigo not in modelo.DIVISION_TIROS:
         return p
     cas = _casar(codigo)
     out = []
@@ -317,7 +313,7 @@ def preparar():
     for c in FICHERO:
         for s in temporadas(c):
             _cargar_base(c, s)
-        if c in app.DIVISION_TIROS:
+        if c in modelo.DIVISION_TIROS:
             _casar(c)
 
 
@@ -331,12 +327,12 @@ def casos():
 
 
 def de_arriba(codigo, season):
-    """Los que llegan a la liga desde la de arriba (app.LIGA_DE_ARRIBA: de la
+    """Los que llegan a la liga desde la de arriba (modelo.LIGA_DE_ARRIBA: de la
     Premier a la Championship), con el nombre que llevan en esta liga: los
     recién llegados que casan con un equipo de la temporada anterior de la de
     arriba (cada liga casa sus nombres por su cuenta, ver mapa_nombres). La app
     pasa la lista entera de la de arriba; para el ajuste es lo mismo."""
-    sup = app.LIGA_DE_ARRIBA.get(codigo)
+    sup = modelo.LIGA_DE_ARRIBA.get(codigo)
     previa, ultima = cargar(codigo, season - 1), cargar(codigo, season)
     arriba = cargar(sup, season - 1) if sup else None
     if not arriba or not previa or not ultima:
@@ -363,18 +359,18 @@ def previa2_de(c, s):
 
 
 def recorrer_app(caso):
-    """El modelo de app.py: [xg_local, xg_visita, media local, media visita, goles
+    """El modelo de modelo.py: [xg_local, xg_visita, media local, media visita, goles
     local, goles visita, y las cuotas de bet365 de 1, X y 2 (nan si no las hay)] por
     partido, con el recorrido de validacion.py."""
     c, s = caso
     previa, ultima = cargar(c, s - 1), cargar(c, s)
-    hist = validacion._Historial(previa, _ancla(previa), app.K_LIGA, codigo_liga=c, de_arriba=de_arriba(c, s),
+    hist = validacion._Historial(previa, _ancla(previa), modelo.K_LIGA, codigo_liga=c, de_arriba=de_arriba(c, s),
                                  previa2=previa2_de(c, s))
     filas = []
     for m in ultima:
         fz, media = hist.antes_de(m)
-        xl, xv = app.calcular_xg_partido(app.fuerza_equipo(fz, m["local"]),
-                                         app.fuerza_equipo(fz, m["visita"]), media)
+        xl, xv = modelo.calcular_xg_partido(modelo.fuerza_equipo(fz, m["local"]),
+                                         modelo.fuerza_equipo(fz, m["visita"]), media)
         filas.append([xl, xv, media["avg_local"], media["avg_visita"], m["gl"], m["gv"],
                       *m.get("cuotas", (math.nan,) * 3)])
         hist.registrar(m)
@@ -386,19 +382,19 @@ def _kalman(caso, q=None, p_ini=None, q_temp=None, p_nuevo=None, peso=None, expo
     """Gemela incremental de ajustar_fuerzas con el recorrido de validacion.py: las
     mismas operaciones en el mismo orden (con exp_exacto y log_exacto), pero recorriendo
     cada temporada una sola vez en vez de rehacer el filtro cada día. Con los parámetros
-    de app.py da lo mismo que recorrer_app (lo comprueba main); los que se den, mandan.
+    de modelo.py da lo mismo que recorrer_app (lo comprueba main); los que se den, mandan.
     con_previa2=False: sin la temporada de antes de la anterior (el modelo 6, con los
     parámetros que se den). d0_liga: la defensa de partida de un ascendido por liga (si no,
-    la de app.py, DEFENSA_RECIEN_LLEGADO); d0, la misma para todas. Devuelve las filas de recorrer_app, con los goles esperados
+    la de modelo.py, DEFENSA_RECIEN_LLEGADO); d0, la misma para todas. Devuelve las filas de recorrer_app, con los goles esperados
     sin redondear."""
     c, s = caso
-    q = app.KALMAN_DERIVA if q is None else q
-    p_ini = app.KALMAN_INICIO if p_ini is None else p_ini
-    q_temp = app.KALMAN_TEMPORADA if q_temp is None else q_temp
-    p_nuevo = app.KALMAN_NUEVO if p_nuevo is None else p_nuevo
-    W = app.PESO_TIROS if peso is None else peso
-    e_f = app.EXPONENTE_FUERZAS if exponente is None else exponente
-    K = app.K_LIGA if kliga is None else kliga
+    q = modelo.KALMAN_DERIVA if q is None else q
+    p_ini = modelo.KALMAN_INICIO if p_ini is None else p_ini
+    q_temp = modelo.KALMAN_TEMPORADA if q_temp is None else q_temp
+    p_nuevo = modelo.KALMAN_NUEVO if p_nuevo is None else p_nuevo
+    W = modelo.PESO_TIROS if peso is None else peso
+    e_f = modelo.EXPONENTE_FUERZAS if exponente is None else exponente
+    K = modelo.K_LIGA if kliga is None else kliga
     previa, ultima = cargar(c, s - 1), cargar(c, s)
     prev = [validacion._compacto(m) for m in previa]
     prev2 = [validacion._compacto(m) for m in previa2_de(c, s)] if con_previa2 else []
@@ -418,10 +414,10 @@ def _kalman(caso, q=None, p_ini=None, q_temp=None, p_nuevo=None, peso=None, expo
     if len(prev) >= 100:
         al_, av_ = sum(p[3] for p in prev) / len(prev), sum(p[4] for p in prev) / len(prev)
     else:
-        al_, av_ = app.PRIOR_AVG_LOCAL, app.PRIOR_AVG_VISITA
-    a_asc = app.ATAQUE_RECIEN_LLEGADO if a0 is None else a0
-    d_asc = (app.DEFENSA_RECIEN_LLEGADO if d0_liga is None else d0_liga).get(c, 1.0) if d0 is None else d0
-    a_baj, d_baj = (app.ATAQUE_DESCENDIDO, app.DEFENSA_DESCENDIDO) if baja is None else baja
+        al_, av_ = modelo.PRIOR_AVG_LOCAL, modelo.PRIOR_AVG_VISITA
+    a_asc = modelo.ATAQUE_RECIEN_LLEGADO if a0 is None else a0
+    d_asc = (modelo.DEFENSA_RECIEN_LLEGADO if d0_liga is None else d0_liga).get(c, 1.0) if d0 is None else d0
+    a_baj, d_baj = (modelo.ATAQUE_DESCENDIDO, modelo.DEFENSA_DESCENDIDO) if baja is None else baja
 
     def prior(t):
         return (a_baj, d_baj) if t in arriba else (a_asc, d_asc)
@@ -436,7 +432,7 @@ def _kalman(caso, q=None, p_ini=None, q_temp=None, p_nuevo=None, peso=None, expo
             if e is None:
                 if en_actual and con_previa and t not in previos:
                     a, df = prior(t)
-                    e = [app.log_exacto(a), app.log_exacto(df), p_nuevo, p_nuevo, d, 0]
+                    e = [modelo.log_exacto(a), modelo.log_exacto(df), p_nuevo, p_nuevo, d, 0]
                 else:
                     e = [0.0, 0.0, p_ini, p_ini, d, 0]
                 estado[t] = e
@@ -447,8 +443,8 @@ def _kalman(caso, q=None, p_ini=None, q_temp=None, p_nuevo=None, peso=None, expo
                 e[4] = d
             e[5] += 1
         el, ev = estado[loc], estado[vis]
-        lam_l = ml * app.exp_exacto(el[0] + ev[1])
-        lam_v = mv * app.exp_exacto(ev[0] + el[1])
+        lam_l = ml * modelo.exp_exacto(el[0] + ev[1])
+        lam_v = mv * modelo.exp_exacto(ev[0] + el[1])
         if len(p) > 5 and kl > 0:
             y_l = (1 - W) * g1 + W * kl * p[5]
             y_v = (1 - W) * g2 + W * kv * p[6]
@@ -480,7 +476,7 @@ def _kalman(caso, q=None, p_ini=None, q_temp=None, p_nuevo=None, peso=None, expo
         j = i
         while j < len(act) and act[j][0] == act[i][0]:
             j += 1
-        # lo que diría app.py ese día: las fuerzas de lo jugado antes, elevadas a su exponente
+        # lo que diría modelo.py ese día: las fuerzas de lo jugado antes, elevadas a su exponente
         n = cuenta["n"]
         b = 1 + (e_f - 1) * (cuenta["tiros"] / n) if n else 1.0
         ml = (gl_t + K * ancla["avg_local"]) / (n_t + K)
@@ -489,11 +485,11 @@ def _kalman(caso, q=None, p_ini=None, q_temp=None, p_nuevo=None, peso=None, expo
         def fuerza(t):
             e = estado.get(t)
             if e is not None:
-                return app.exp_exacto(b * e[0]), app.exp_exacto(b * e[1])
+                return modelo.exp_exacto(b * e[0]), modelo.exp_exacto(b * e[1])
             if not con_previa:
                 return 1.0, 1.0
             a, df = prior(t)
-            return app.exp_exacto(b * app.log_exacto(a)), app.exp_exacto(b * app.log_exacto(df))
+            return modelo.exp_exacto(b * modelo.log_exacto(a)), modelo.exp_exacto(b * modelo.log_exacto(df))
 
         for k in range(i, j):
             (ah, dh), (aa, da) = fuerza(act[k][1]), fuerza(act[k][2])
@@ -533,13 +529,13 @@ CLAVE_MODELO5 = (MODELO5["factor"], MODELO5["k_at"], MODELO5["k_de"], 0.8)
 
 
 def _fuerzas_np(caso, factor, k_at, k_de, a0, d0=None, baja=None, kliga=MODELO5["kliga"]):
-    """El modelo 5 en numpy (el ajuste de app.py hasta nov 2026) con el recorrido de
+    """El modelo 5 en numpy (el ajuste de modelo.py hasta nov 2026) con el recorrido de
     validacion.py, para comparar con el de ahora. d0 (la defensa de la que parte un
     ascendido) y baja (ataque y defensa de un descendido de la liga de arriba) son,
-    si no se dan, los de app.py para esa liga; kliga, el K_LIGA de entonces."""
+    si no se dan, los de modelo.py para esa liga; kliga, el K_LIGA de entonces."""
     c, s = caso
-    d0 = app.DEFENSA_RECIEN_LLEGADO.get(c, 1.0) if d0 is None else d0
-    baja = (app.ATAQUE_DESCENDIDO, app.DEFENSA_DESCENDIDO) if baja is None else baja
+    d0 = modelo.DEFENSA_RECIEN_LLEGADO.get(c, 1.0) if d0 is None else d0
+    baja = (modelo.ATAQUE_DESCENDIDO, modelo.DEFENSA_DESCENDIDO) if baja is None else baja
     previa, ultima = cargar(c, s - 1), cargar(c, s)
     ancla = _ancla(previa)
     todos = previa + ultima
@@ -548,7 +544,7 @@ def _fuerzas_np(caso, factor, k_at, k_de, a0, d0=None, baja=None, kliga=MODELO5[
     T = len(nombres)
     H = np.array([idx[m["local"]] for m in todos]); A = np.array([idx[m["visita"]] for m in todos])
     GH = np.array([m["gl"] for m in todos], float); GA = np.array([m["gv"] for m in todos], float)
-    D = np.array([app.dia_de(m["fecha"]) for m in todos])
+    D = np.array([modelo.dia_de(m["fecha"]) for m in todos])
     n0 = len(previa)
     previos = np.zeros(T, bool); previos[H[:n0]] = True; previos[A[:n0]] = True
     p_at, p_de = np.where(previos, 1.0, a0), np.where(previos, 1.0, d0)
@@ -587,7 +583,7 @@ def _np(arg):
 # ------------------------------------------------------------------
 # Puntuación
 # ------------------------------------------------------------------
-G = np.arange(app.LIMITE_GOLES + 1)
+G = np.arange(modelo.LIMITE_GOLES + 1)
 DIF, TOT = np.subtract.outer(G, G), np.add.outer(G, G)
 
 
@@ -614,11 +610,11 @@ def puntuar(f, rho, alfa, forma="total", z=None):
     """Brier por partido del 1X2, de más de 2.5 y de ambos marcan, del modelo y
     de la base "equipo medio" (la media de la liga para los dos). Los mercados de
     goles, con el total de goles esperados acercado a la media de la liga (lineal,
-    alfa: ENCOGER_TOTAL de app.py) o, con forma="log", cada equipo por separado en
+    alfa: ENCOGER_TOTAL de modelo.py) o, con forma="log", cada equipo por separado en
     escala logarítmica (los modelos de antes del 4). z: MENOS_CEROS (por defecto, el
-    de app.py; los modelos de antes del 5, 0). "marcador": log loss del marcador
+    de modelo.py; los modelos de antes del 5, 0). "marcador": log loss del marcador
     exacto de la rejilla de goles, con la que se eligen ENCOGER_TOTAL y MENOS_CEROS."""
-    z = app.MENOS_CEROS if z is None else z
+    z = modelo.MENOS_CEROS if z is None else z
     y = np.where(f[:, 4] > f[:, 5], 0, np.where(f[:, 4] == f[:, 5], 1, 2))
     mas = (f[:, 4] + f[:, 5] > 2.5).astype(float)
     amb = ((f[:, 4] > 0) & (f[:, 5] > 0)).astype(float)
@@ -668,49 +664,49 @@ def _juntar(res):
 # Informes
 # ------------------------------------------------------------------
 def evaluar(pool, lista):
-    """app.py frente al modelo 6 (y al 5), por grupo de temporadas, liga y temporada, en
+    """modelo.py frente al modelo 6 (y al 5), por grupo de temporadas, liga y temporada, en
     los mercados de goles y frente a bet365. Los skills, todos frente a la misma base
-    "equipo medio": la media de liga de app.py (K_LIGA)."""
+    "equipo medio": la media de liga de modelo.py (K_LIGA)."""
     nuevo, liga, temp = _juntar(pool.map(recorrer_app, lista))
     m6, _, _ = _juntar(pool.map(_k, [(c, MODELO6) for c in lista]))
     m6[:, :2] = np.round(m6[:, :2], 2)                # como calcular_xg_partido
     viejo, _, _ = _juntar(pool.map(_np, [(c, CLAVE_MODELO5) for c in lista]))
     viejo[:, :2] = np.round(viejo[:, :2], 2)
-    pn = puntuar(nuevo, app.RHO_EMPATES, app.ENCOGER_TOTAL)
-    p6 = puntuar(m6, app.RHO_EMPATES, app.ENCOGER_TOTAL)
-    pv = puntuar(viejo, app.RHO_EMPATES, app.ENCOGER_TOTAL)
+    pn = puntuar(nuevo, modelo.RHO_EMPATES, modelo.ENCOGER_TOTAL)
+    p6 = puntuar(m6, modelo.RHO_EMPATES, modelo.ENCOGER_TOTAL)
+    pv = puntuar(viejo, modelo.RHO_EMPATES, modelo.ENCOGER_TOTAL)
     sk = lambda p, m, k="1x2": skill(p[k][m], pn[k + "_base"][m])   # noqa: E731
     grupos = [("ajuste (hasta 2020/21)", temp <= FIN_AJUSTE), ("prueba (2021/22-2025/26)", (temp > FIN_AJUSTE) & (temp <= 2025)),
               ("2026/27 en curso", temp >= 2026)]
-    print("\n1X2: skill frente a la base 'equipo medio' (la media de liga de app.py) y diferencia de "
-          "Brier y de LogLoss de app.py con el modelo 6")
+    print("\n1X2: skill frente a la base 'equipo medio' (la media de liga de modelo.py) y diferencia de "
+          "Brier y de LogLoss de modelo.py con el modelo 6")
     for nombre, m in grupos:
         if not m.any():
             continue
         d, se = pareado(pn["1x2"][m], p6["1x2"][m])
         dl, sel = pareado(pn["logloss"][m], p6["logloss"][m])
         print(f"  {nombre:26s} {m.sum():6d} partidos   modelo 5 {sk(pv, m):+5.2f}%   modelo 6 {sk(p6, m):+5.2f}%   "
-              f"app.py {sk(pn, m):+5.2f}%   Brier {d:+.4f} ± {se:.4f} ({d / se:+.1f} se)   LogLoss {dl:+.4f} ({dl / sel:+.1f} se)")
+              f"modelo.py {sk(pn, m):+5.2f}%   Brier {d:+.4f} ± {se:.4f} ({d / se:+.1f} se)   LogLoss {dl:+.4f} ({dl / sel:+.1f} se)")
     prueba = (temp > FIN_AJUSTE) & (temp <= 2025)
-    print("\nPor liga (prueba): skill del 1X2, modelo 6 -> app.py")
+    print("\nPor liga (prueba): skill del 1X2, modelo 6 -> modelo.py")
     for c in FICHERO:
         m = prueba & (liga == c)
         if m.any():
             d, se = pareado(pn["1x2"][m], p6["1x2"][m])
             print(f"  {c:4s} {m.sum():5d} partidos  {sk(p6, m):+5.2f}% -> {sk(pn, m):+5.2f}%   ({d / se:+.1f} se)")
-    print("\nPor temporada: skill del 1X2, modelo 6 -> app.py")
+    print("\nPor temporada: skill del 1X2, modelo 6 -> modelo.py")
     for s in sorted(set(temp.tolist())):
         m = temp == s
         d, se = pareado(pn["1x2"][m], p6["1x2"][m])
         print(f"  {s}/{(s + 1) % 100:02d} {m.sum():5d} partidos  {sk(p6, m):+5.2f}% -> {sk(pn, m):+5.2f}%   ({d / se:+.1f} se)")
-    print("\nMercados de goles (prueba): skill frente a la base, modelo 6 -> app.py")
+    print("\nMercados de goles (prueba): skill frente a la base, modelo 6 -> modelo.py")
     for k, txt in (("mas_25", "más de 2.5"), ("ambos", "ambos marcan")):
         d, se = pareado(pn[k][prueba], p6[k][prueba])
         print(f"  {txt:13s} {sk(p6, prueba, k):+5.2f}% -> {sk(pn, prueba, k):+5.2f}%   ({d / se:+.1f} se)")
     for nombre, m in grupos[:2]:
         d, se = pareado(pn["marcador"][m], p6["marcador"][m])
         print(f"  log loss del marcador frente al modelo 6, {nombre}: {d:+.5f} ({d / se:+.1f} se)")
-    print(f"\nEmpates (prueba): app.py predice {100 * pn['empate_pred'][prueba].mean():.1f}%, "
+    print(f"\nEmpates (prueba): modelo.py predice {100 * pn['empate_pred'][prueba].mean():.1f}%, "
           f"hubo {100 * pn['empate_real'][prueba].mean():.1f}%")
     # bet365 sin su margen (las cuotas inversas, normalizadas), en los mismos partidos
     o = nuevo[:, 6:9]
@@ -725,7 +721,7 @@ def evaluar(pool, lista):
     for nombre, m in grupos[:2]:
         m = m & con
         print(f"  {nombre:26s} {m.sum():6d} partidos   modelo 5 {sk(pv, m):+5.2f}%   modelo 6 {sk(p6, m):+5.2f}%   "
-              f"app.py {sk(pn, m):+5.2f}%   bet365 {skill(casa[m], pn['1x2_base'][m]):+5.2f}%")
+              f"modelo.py {sk(pn, m):+5.2f}%   bet365 {skill(casa[m], pn['1x2_base'][m]):+5.2f}%")
     return nuevo, liga, temp
 
 
@@ -738,16 +734,16 @@ def afinar(pool, lista):
                "p_ini": [0.04, 0.08, 0.12, 0.16, 0.24], "q_temp": [0.0, 0.005, 0.01, 0.02],
                "peso": [0.4, 0.5, 0.6], "p_nuevo": [0.03, 0.04, 0.06, 0.08, 0.12],
                "kliga": [50, 100, 150, 200, 300, 500]}
-    mejor = {"exponente": app.EXPONENTE_FUERZAS, "q": app.KALMAN_DERIVA, "p_ini": app.KALMAN_INICIO,
-             "q_temp": app.KALMAN_TEMPORADA, "peso": app.PESO_TIROS, "p_nuevo": app.KALMAN_NUEVO,
-             "kliga": app.K_LIGA}
+    mejor = {"exponente": modelo.EXPONENTE_FUERZAS, "q": modelo.KALMAN_DERIVA, "p_ini": modelo.KALMAN_INICIO,
+             "q_temp": modelo.KALMAN_TEMPORADA, "peso": modelo.PESO_TIROS, "p_nuevo": modelo.KALMAN_NUEVO,
+             "kliga": modelo.K_LIGA}
     memo = {}
 
     def coste(p):
         clave = tuple(sorted(p.items()))
         if clave not in memo:
             f, _, _ = _juntar(pool.map(_k, [(c, p) for c in ajuste]))
-            memo[clave] = puntuar(f, app.RHO_EMPATES, app.ENCOGER_TOTAL)["1x2"].mean()
+            memo[clave] = puntuar(f, modelo.RHO_EMPATES, modelo.ENCOGER_TOTAL)["1x2"].mean()
         return memo[clave]
 
     print(f"Búsqueda en {len(ajuste)} temporadas de ajuste (Brier del 1X2):")
@@ -766,18 +762,18 @@ def afinar(pool, lista):
     print("\nCon esas fuerzas, corrección de empates y mercados de goles (Brier; ajuste | prueba):")
     aj, pr = temp <= FIN_AJUSTE, temp > FIN_AJUSTE
     for rho in (0.0, -0.03, -0.05, -0.08, -0.12):
-        p = puntuar(f, rho, app.ENCOGER_TOTAL)
+        p = puntuar(f, rho, modelo.ENCOGER_TOTAL)
         print(f"  RHO_EMPATES {rho:+.2f}: 1X2 {p['1x2'][aj].mean():.5f} | {p['1x2'][pr].mean():.5f}"
               f"   empates {100 * p['empate_pred'][aj].mean():.1f}% (hubo {100 * p['empate_real'][aj].mean():.1f}%)")
     for alfa in (0.4, 0.5, 0.6, 0.7, 0.8, 1.0):
-        p = puntuar(f, app.RHO_EMPATES, alfa)
+        p = puntuar(f, modelo.RHO_EMPATES, alfa)
         print(f"  ENCOGER_TOTAL {alfa}: más de 2.5 {skill(p['mas_25'][aj], p['mas_25_base'][aj]):+.2f}% | "
               f"{skill(p['mas_25'][pr], p['mas_25_base'][pr]):+.2f}%   ambos marcan "
               f"{skill(p['ambos'][aj], p['ambos_base'][aj]):+.2f}% | {skill(p['ambos'][pr], p['ambos_base'][pr]):+.2f}%"
               f"   marcador {p['marcador'][aj].mean():.5f} | {p['marcador'][pr].mean():.5f}")
-    p0 = puntuar(f, app.RHO_EMPATES, app.ENCOGER_TOTAL, z=0.0)
+    p0 = puntuar(f, modelo.RHO_EMPATES, modelo.ENCOGER_TOTAL, z=0.0)
     for z in (0.0, 0.01, 0.02, 0.03, 0.04, 0.06, 0.08):
-        p = puntuar(f, app.RHO_EMPATES, app.ENCOGER_TOTAL, z=z)
+        p = puntuar(f, modelo.RHO_EMPATES, modelo.ENCOGER_TOTAL, z=z)
         partes = []
         for nombre, m in (("ajuste", aj), ("prueba", pr)):
             d, se = pareado(p["marcador"][m], p0["marcador"][m])
@@ -811,13 +807,13 @@ def _fuerza_real(partidos):
 
 
 def descensos(pool, lista):
-    """De dónde parten los recién llegados (prior_recien_llegado en app.py):
+    """De dónde parten los recién llegados (prior_recien_llegado en modelo.py):
     diferencia de Brier del 1X2 con cada prior frente a tratarlos como un
     ascendido cualquiera (ataque ATAQUE_RECIEN_LLEGADO, defensa 1)."""
     def brier(casos_liga, d0, baja):
         res = pool.map(_k_prior, [(x, d0, baja) for x in casos_liga])
-        return {g: puntuar(np.concatenate([r[2] for r in res if filtro(r[1])]), app.RHO_EMPATES,
-                           app.ENCOGER_TOTAL)["1x2"]
+        return {g: puntuar(np.concatenate([r[2] for r in res if filtro(r[1])]), modelo.RHO_EMPATES,
+                           modelo.ENCOGER_TOTAL)["1x2"]
                 for g, filtro in (("ajuste", lambda s: s <= FIN_AJUSTE),
                                   ("prueba", lambda s: FIN_AJUSTE < s <= 2025))}
 
@@ -826,16 +822,16 @@ def descensos(pool, lista):
         for g in ("ajuste", "prueba"):
             d, se = pareado(b[g], b0[g])
             partes.append(f"{g} {d:+.4f} ({d / se:+.1f} se)" if se else f"{g} igual")
-        print(f"  {texto:22s} " + "   ".join(partes) + ("   <- app.py" if marca else ""), flush=True)
+        print(f"  {texto:22s} " + "   ".join(partes) + ("   <- modelo.py" if marca else ""), flush=True)
 
-    asc = (app.ATAQUE_RECIEN_LLEGADO, 1.0)
+    asc = (modelo.ATAQUE_RECIEN_LLEGADO, 1.0)
     elc = [x for x in lista if x[0] == "ELC"]
     print("Los que bajan de la Premier a la Championship (ataque, defensa de partida):")
     b0 = brier(elc, 1.0, asc)
     for at_b in (1.0, 1.1, 1.2, 1.3, 1.4):
         for de_b in (0.8, 0.85, 0.9, 1.0):
             linea(f"{at_b:.2f}, {de_b:.2f}", brier(elc, 1.0, (at_b, de_b)), b0,
-                  (at_b, de_b) == (app.ATAQUE_DESCENDIDO, app.DEFENSA_DESCENDIDO))
+                  (at_b, de_b) == (modelo.ATAQUE_DESCENDIDO, modelo.DEFENSA_DESCENDIDO))
     print("Fuerza de verdad (temporada entera, media geométrica) de los recién llegados:")
     for liga in ("ELC", "PL"):
         for g, filtro in (("ajuste", lambda s: s <= FIN_AJUSTE), ("prueba", lambda s: FIN_AJUSTE < s <= 2025)):
@@ -856,7 +852,7 @@ def descensos(pool, lista):
         print(f"Defensa de partida de un ascendido, {'Premier' if liga else 'las demás ligas (sin Premier ni Championship)'}:")
         b0 = brier(sel, 1.0, None)
         for d0 in valores:
-            linea(f"{d0:.2f}", brier(sel, d0, None), b0, liga and d0 == app.DEFENSA_RECIEN_LLEGADO.get(liga))
+            linea(f"{d0:.2f}", brier(sel, d0, None), b0, liga and d0 == modelo.DEFENSA_RECIEN_LLEGADO.get(liga))
 
 
 # ------------------------------------------------------------------
@@ -901,8 +897,8 @@ def cortes_temporada(caso):
         return []
     idx = {e: i for i, e in enumerate(equipos)}
     par = lambda m: (idx[m["local"]], idx[m["visita"]])   # noqa: E731
-    hist = validacion._Historial(previa, _ancla(previa), app.K_LIGA, codigo_liga=c, de_arriba=de_arriba(c, s))
-    dias = [app.dia_de(m["fecha"]) for m in ultima]
+    hist = validacion._Historial(previa, _ancla(previa), modelo.K_LIGA, codigo_liga=c, de_arriba=de_arriba(c, s))
+    dias = [modelo.dia_de(m["fecha"]) for m in ultima]
     objetivo = [int(f * len(ultima)) for f in CORTES]
     out = []
     for pos, m in enumerate(ultima):
@@ -911,8 +907,8 @@ def cortes_temporada(caso):
             fz, media = hist.antes_de(m)
             out.append({"liga": c, "temp": s, "corte": CORTES[len(out)], "n": n,
                         "jugados": [(*par(x), x["gl"], x["gv"]) for x in ultima[:pos]],
-                        "restantes": [(*par(x), *app.calcular_xg_partido(app.fuerza_equipo(fz, x["local"]),
-                                                                           app.fuerza_equipo(fz, x["visita"]), media))
+                        "restantes": [(*par(x), *modelo.calcular_xg_partido(modelo.fuerza_equipo(fz, x["local"]),
+                                                                           modelo.fuerza_equipo(fz, x["visita"]), media))
                                       for x in ultima[pos:]],
                         "final": [(*par(x), x["gl"], x["gv"]) for x in ultima]})
         if len(out) == len(objetivo):
@@ -1023,7 +1019,7 @@ def main():
             return
         nuevo, _, _ = evaluar(pool, lista)
         gemela, _, _ = _juntar(pool.map(_k, [(c, {}) for c in lista]))
-    print(f"\nGemela incremental frente a app.py: diferencia máxima de goles esperados "
+    print(f"\nGemela incremental frente a modelo.py: diferencia máxima de goles esperados "
           f"{np.abs(np.round(gemela[:, :2], 2) - nuevo[:, :2]).max():.2f} en {len(nuevo)} partidos.")
 
 

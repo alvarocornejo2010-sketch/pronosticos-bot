@@ -84,8 +84,6 @@ pedidas = json.load(urllib.request.urlopen(API + "/__stats"))["por_tipo"].get("/
 assert pedidas == 1, pedidas
 print("una tabla que falla espera una hora antes de volver a pedirse")
 
-os.environ.setdefault("FOOTBALL_DATA_TOKEN", "sin_uso_en_esta_prueba")
-os.environ.setdefault("UPDATE_SECRET", "tablas_dummy_secret")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import app  # noqa: E402
 

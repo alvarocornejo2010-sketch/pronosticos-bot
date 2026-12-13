@@ -28,7 +28,7 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
     (`pruebas/api_falsa.py`, determinista, que sirve además los CSV de tiros a puerta de
     football-data.co.uk de sus mismos partidos: otros nombres, uno escrito de dos formas,
     fechas de dos y cuatro cifras, alguno con el día de al lado, tiros en blanco y los 4 más
-    recientes aún sin publicar; el Brasileirão no tiene), corre `app.py` + `validacion.py` contra
+    recientes aún sin publicar; el Brasileirão no tiene), corre la pasada de Python (`datos.py` + `validacion.py`, servida por Flask, `app.py`) contra
     ella (`correr_flask.py`), arranca `wrangler dev --test-scheduled` con una D1
     local y lanza el cron hasta que la web y la validación están listas
     (`correr_cron.py`, que mide la CPU del Worker en cada pasada con el perfilador de

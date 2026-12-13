@@ -1,4 +1,4 @@
-// Todo lo que app.py guarda en disco (cache.json, data.json, validacion.json y
+// Todo lo que datos.py guarda en disco (cache.json, data.json, validacion.json y
 // validacion_cache/) vive aquí en D1, que no se borra con cada despliegue.
 
 // El esquema se crea solo la primera vez que una consulta no encuentra su tabla,
@@ -408,7 +408,7 @@ export class Almacen {
   }
 }
 
-// La caché de app.py (un diccionario de secciones) con memoria de qué cambió,
+// La caché de datos.py (un diccionario de secciones) con memoria de qué cambió,
 // para escribir en D1 solo las filas nuevas. Cada fila se lee (JSON.parse) la
 // primera vez que se usa: una pasada toca unas decenas de las cientos que hay.
 export class Cache {

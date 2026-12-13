@@ -84,7 +84,7 @@ media de la rejilla). `python afinar_liga.py afinar` repite la búsqueda.
 
 **En la Champions** (`python afinar_champions.py goles`, oct 2026): la misma rejilla, con los
 mismos `ENCOGER_TOTAL` y `MENOS_CEROS`, medida en las cuatro Champions de openfootball (628
-partidos, con los goles esperados de la fórmula y las constantes de `app.py`). Frente a la base
+partidos, con los goles esperados de la fórmula y las constantes de `modelo.py`). Frente a la base
 "equipo medio": más de 1.5 +1.3 %, más de 2.5 +3.1 %, más de 3.5 +2.4 %, ambos marcan +2.2 %,
 porterías a cero +7.2 / +5.5 %, gana por 2 o más +18.8 / +15.7 %, gana sin recibir gol +7.5 /
 +6.2 % y el marcador -0.22 de log loss (-7.9 se): algo mejor que en las ligas, porque en la

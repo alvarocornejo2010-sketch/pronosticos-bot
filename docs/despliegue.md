@@ -52,17 +52,16 @@ versión está viva) y Logs (cada pasada escribe una línea con lo que hizo:
 
 **Render y Cloudflare no pueden ir los dos a la vez**: usan el mismo token y
 juntos se pasarían de 10 peticiones por minuto. Render está suspendido desde el
-18 oct 2026. Si algún día se reanuda (por ejemplo, para que quien entre por la
-dirección vieja llegue a la nueva), antes hay que poner
-`REDIRIGIR_A=https://pronosticos-bot.alvarocornejo2010.workers.dev` en Render →
-Environment: así manda cada petición a la misma ruta de Cloudflare (302) y su
-planificador no arranca.
+18 oct 2026 y no va a volver. Desde dic 2026 `app.py` ya no tiene ni planificador ni
+`REDIRIGIR_A` (la variable que mandaba cada petición a la misma ruta de Cloudflare, 302):
+reanudado tal cual, Render no se llenaría solo ni llevaría a la web nueva.
 
 ## Render: cómo se despliega
 
 **Suspendido desde el 18 oct 2026**: un push a `main` ya no despliega nada ahí
-y la dirección de Render no responde. Lo que sigue es cómo funcionaba, por si
-se reanuda (con `REDIRIGIR_A`, ver "Cloudflare: cómo se despliega").
+y la dirección de Render no responde, y no va a volver. Lo que sigue es cómo
+funcionaba, para la historia: desde dic 2026 `app.py` es solo una capa de Flask encima de
+`datos.py`, sin planificador ni `/actualizar` (ver "Arquitectura" en `docs/arquitectura.md`).
 
 Configuración del servicio `pronosticos-bot` (`srv-da749a2d0e5s73d8iuvg`),
 consultada en la API de Render (sept 2026):
@@ -83,5 +82,5 @@ qué rama está tu commit.
 
 Después de cada deploy el disco arranca vacío y la web se llena sola en unos
 minutos (ver "Efecto secundario de cada deploy" en `docs/arquitectura.md`). Para rehacer una pasada a
-mano: `/actualizar?token=...&forzar=1` con el valor de `UPDATE_SECRET` (Render →
-Environment).
+mano se usaba `/actualizar?token=...&forzar=1` con el valor de `UPDATE_SECRET` (Render →
+Environment), quitado en dic 2026.

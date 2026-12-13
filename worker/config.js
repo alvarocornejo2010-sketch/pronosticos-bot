@@ -1,6 +1,6 @@
-// Constantes del modelo y de la app. Son las de app.py, copiadas una a una:
+// Constantes del modelo y de la app. Son las de modelo.py y datos.py, copiadas una a una:
 // test_paridad.py comprueba que no se separen y que el modelo dé lo mismo en
-// los dos lenguajes. El porqué de cada valor está comentado en app.py.
+// los dos lenguajes. El porqué de cada valor está comentado en modelo.py y datos.py.
 
 export const LIGAS = {
   "La Liga": "PD",
@@ -96,13 +96,13 @@ export const LIGAS_ANO_NATURAL = new Set(["BSA"]);
 export const DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 export const MAX_INTENTOS_VALIDACION = 3;
 
-// Lo que en app.py se lee de variables de entorno sale aquí de env: los "vars"
+// Lo que en datos.py se lee de variables de entorno sale aquí de env: los "vars"
 // de wrangler.jsonc o el panel de Cloudflare, con los mismos nombres.
 //
 // Dos cambian de valor por defecto, porque aquí no hay un hilo que corre cada
 // 5 minutos sino un cron que corre CADA MINUTO, y en el plan gratis cada
 // ejecución tiene 10 ms de CPU:
-//   PRESUPUESTO_REQUESTS  6 por pasada (en app.py, 40 cada 5 min). Llenar la web
+//   PRESUPUESTO_REQUESTS  6 por pasada (en datos.py, 40 cada 5 min). Llenar la web
 //                         la primera vez tarda algo más, ~35 minutos, y luego D1
 //                         la conserva: los despliegues ya no la vacían.
 //   MAX_BYTES_PASADA      cuánto JSON de la API se lee como mucho en una pasada.
@@ -162,7 +162,7 @@ export function ajustes(env = {}) {
     // una lista separada por comas, la cambia, y vacío, no se mandan
     indexnowUrls: String(env.INDEXNOW_URL ?? INDEXNOW_DESTINOS.join(",")).split(",").map((u) => u.trim())
       .filter(Boolean),
-    // de dónde salen los tiros a puerta (TIROS_BASE en app.py): los CSV de football-data.co.uk;
+    // de dónde salen los tiros a puerta (TIROS_BASE en datos.py): los CSV de football-data.co.uk;
     // vacío, el modelo va solo con los goles. Las pruebas lo mandan a la API falsa.
     tirosBase: String(env.TIROS_BASE ?? "https://www.football-data.co.uk").replace(/\/+$/, ""),
     // solo en las pruebas: el origen de un servicio de avisos de mentira (http://127.0.0.1:...)
