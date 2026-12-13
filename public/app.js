@@ -727,7 +727,8 @@ function bloquesDePartidos(partidos, ctx) {
     return {
       id: "p-" + p.id,
       huella: JSON.stringify(p) + "|" + JSON.stringify(ctx) + "|" + abierto + "|" + escudosRotos.size + "|" + versionFav
-        + "|" + versionAvisos + "|" + (abierto ? versionPorra : 0) + "|" + (porra.elegidos[p.id] || ""),
+        + "|" + versionAvisos + "|" + (abierto ? versionPorra : 0) + "|" + (porra.elegidos[p.id] || "")
+        + "|" + (abierto ? huellaPrevia(p.id) : ""),
       clase: "partido" + (p.pendiente ? " pendiente" : ""),
       conDia: !!ctx.conDia,
       html: htmlFila(p, ctx, abierto),
@@ -1021,6 +1022,12 @@ async function cargarPrevia(id) {
   }
   e.cargando = false;
   render();
+}
+
+// Lo que cambia el detalle abierto al llegar la previa (bloquesDePartidos): su ETag.
+function huellaPrevia(id) {
+  const e = previas.get(id);
+  return e && e.doc ? e.etag || "sin-etag" : "";
 }
 
 function htmlPrevia(p) {
