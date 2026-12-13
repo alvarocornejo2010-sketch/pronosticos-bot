@@ -1,5 +1,5 @@
 // La pasada de actualización: el mismo recorrido que correr_actualizacion en
-// app.py, con las mismas cachés, validez y orden. Lo que cambia es el ritmo: en
+// datos.py, con las mismas cachés, validez y orden. Lo que cambia es el ritmo: en
 // vez de una pasada de 40 peticiones cada 5 minutos, una de 6 cada minuto (el
 // cron), y lo que no da tiempo queda pendiente para la siguiente.
 //
@@ -24,7 +24,7 @@ import { diaSemana, diasEntre, sumarDias } from "./tiempo.js";
 
 const MS_DIA = 86400000;
 
-// Lo que en app.py son variables globales y la caché que se pasa de función en
+// Lo que en datos.py son variables globales y la caché que se pasa de función en
 // función: el reloj, la caché, el cliente de la API y los ajustes.
 export class Contexto {
   constructor({ reloj, cache, api, ajustes, almacen }) {
@@ -35,7 +35,7 @@ export class Contexto {
     this.almacen = almacen;
     this.hoy = reloj.local(Date.now()).fecha;
     // fallos ya vistos en esta pasada: no se repite la misma petición fallida
-    // partido tras partido (app.py la repetía, gastando cuota en lo mismo)
+    // partido tras partido (datos.py la repetía, gastando cuota en lo mismo)
     this.fallos = new Map();
     // los marcadores de lo ya jugado que se bajaron en esta pasada, por
     // competición: el registro en vivo los cruza con lo publicado (registro.js)
@@ -60,7 +60,7 @@ export function temporadaActual(reloj, codigoLiga = null) {
   return mes >= 7 ? anio : anio - 1;
 }
 
-// Goles a los 90 minutos (goles_90 en app.py): con prórroga o penaltis,
+// Goles a los 90 minutos (goles_90 en modelo.py): con prórroga o penaltis,
 // fullTime es el resultado final y manda regularTime. En liga no cambia nada.
 export function goles90(m) {
   const score = m.score || {};
@@ -83,7 +83,7 @@ const sumarGoles = (matches) => {
 };
 
 // {id: [[rival, en casa (1/0), a favor, en contra], ...]}: el historial de un
-// torneo, como historial_de_partidos en app.py.
+// torneo, como historial_de_partidos en modelo.py.
 function historialDePartidos(matches) {
   const hist = {};
   for (const m of matches || []) {
@@ -96,11 +96,11 @@ function historialDePartidos(matches) {
   return hist;
 }
 
-// Número de día (desde el 1/1/1970) de una fecha de la API (dia_de en app.py).
+// Número de día (desde el 1/1/1970) de una fecha de la API (dia_de en modelo.py).
 export const diaDe = (utcDate) => Math.floor(Date.parse(utcDate.slice(0, 10) + "T00:00:00Z") / MS_DIA);
 
 // [[día, local, visita, gl, gv], ...] de los partidos con resultado, por fecha
-// (partidos_compactos en app.py): lo que necesita ajustarFuerzas.
+// (partidos_compactos en modelo.py): lo que necesita ajustarFuerzas.
 export function partidosCompactos(matches) {
   const out = [];
   for (const m of (matches || []).slice().sort(porFecha)) {
@@ -112,7 +112,7 @@ export function partidosCompactos(matches) {
   return out;
 }
 
-// Los partidos de la fase de liga, sin playoffs (solo_liga en app.py): los de
+// Los partidos de la fase de liga, sin playoffs (solo_liga en modelo.py): los de
 // ascenso de la Championship no son liga. Un partido sin stage cuenta; si el filtro
 // dejara menos de la mitad, se quedan todos.
 export function soloLiga(matches) {
@@ -166,7 +166,7 @@ async function obtenerPriorLiga(ctx, codigo) {
 }
 
 // Los partidos de la temporada de antes de la anterior de una liga (obtener_previa2_liga en
-// app.py), en partidos_liga "PD:previa2": con ellos el filtro de las fuerzas empieza una
+// datos.py), en partidos_liga "PD:previa2": con ellos el filtro de las fuerzas empieza una
 // temporada antes (modelo 7, ver ajustarFuerzas). Ya no cambia: se baja una vez y se vuelve a
 // pedir cada DIAS_VALIDEZ_PRIOR, como la anterior. Si la API no la da (el plan gratis solo deja
 // las últimas temporadas) o trae menos de 100 partidos, se apunta el fallo (con lo que ya hubiera
@@ -245,14 +245,14 @@ export async function obtenerPromedioLiga(ctx, codigo, forzar = false) {
 }
 
 // ==========================================
-// FUERZAS DE UNA LIGA (obtener_fuerzas_liga en app.py)
+// FUERZAS DE UNA LIGA (obtener_fuerzas_liga en datos.py)
 // ==========================================
 const porFecha = (a, b) => {
   const x = a.utcDate || "", y = b.utcDate || "";
   return x < y ? -1 : x > y ? 1 : 0;
 };
 
-// Los tiros a puerta de una temporada de una liga (obtener_tiros_liga en app.py): el CSV
+// Los tiros a puerta de una temporada de una liga (obtener_tiros_liga en datos.py): el CSV
 // de football-data.co.uk. Lo que se baja se guarda en dos secciones de la caché: tiros,
 // cuándo y de qué temporada (lo que se mira en cada pasada), y tiros_filas, sus filas
 // (filasTiros), que solo se leen al ajustar las fuerzas (filasDeTiros). Los de la
@@ -389,7 +389,7 @@ async function ligaDomestica(ctx, teamId) {
 }
 
 // Los partidos de Champions de esta temporada y la anterior de un equipo
-// (historial_champions en app.py). Los bajaron ya obtenerPromedioLiga y
+// (historial_champions en datos.py). Los bajaron ya obtenerPromedioLiga y
 // obtenerPriorLiga; solo puede costar alguna petición la liga de un rival que
 // aún no esté en la caché.
 const entradasHistorial = (ctx) => [ctx.cache.get("ligas", "CL"), ctx.cache.get("priors", "CL")];
@@ -462,7 +462,7 @@ function fichaBase(m, codigo, nombreLiga, hora) {
   };
 }
 
-// Orden de desempate entre partidos a la misma hora: el de app.py, que recorre
+// Orden de desempate entre partidos a la misma hora: el de datos.py, que recorre
 // las competiciones en orden y dentro de cada una respeta el de la API.
 const ORDEN_COMPETICION = Object.fromEntries(Object.values(COMPETICIONES).map((c, i) => [c, i]));
 
@@ -485,7 +485,7 @@ function filaPartido(ctx, m, codigo, nombreLiga, posicion) {
 }
 
 // Un calendario que falló sin nada guardado del mismo rango se reintenta a los
-// 5 minutos, como el tick de app.py, no a cada minuto.
+// 5 minutos, como el tick que tenía el app.py de Render, no a cada minuto.
 const MINUTOS_REINTENTO_CALENDARIO = 5;
 
 // Un partido por jugar que deja de venir en el calendario se quita cuando falta
@@ -582,7 +582,7 @@ const MS_ENTRE_PROGRESOS = 15000;
 // (al cambiar VERSION_MODELO se rehacen todas en unos minutos). Si la tenía, la
 // web la sigue enseñando mientras se recalcula (sinNumeros = false): como se
 // calculan casi todas a la vez, caducan casi a la vez, y si no media semana salía
-// sin números el rato que dura el recálculo (app.py las dejaba sin números).
+// sin números el rato que dura el recálculo (datos.py las dejaba sin números).
 async function leerVentana(ctx, almacen) {
   const ahoraUtc = new Date().toISOString().slice(0, 19) + "Z";
   const filas = await almacen.ventana(ahoraUtc);
@@ -598,7 +598,7 @@ async function leerVentana(ctx, almacen) {
     f.sinNumeros = false;
     if (f.base_pred !== f.base) {
       // el calendario cambió la hora, un nombre o un escudo: la ficha se
-      // rehace con lo nuevo sin recalcular los números (app.py seguía
+      // rehace con lo nuevo sin recalcular los números (datos.py seguía
       // enseñando la hora vieja hasta recalcular). Si toca recalcularla, se
       // guarda al recalcular.
       const ficha = Object.assign(JSON.parse(f.ficha), JSON.parse(f.base));
@@ -634,14 +634,14 @@ function construirEstado(ctx, filas, estadoTexto, debug) {
   };
   const cabeza = JSON.stringify(resumen).slice(1, -1);
   const texto = `{${cabeza},"dias":[${trozos.join(",")}],"debug_busqueda":${JSON.stringify(debug)}}`;
-  // recalculando va solo en el resumen (lo lee el cron): /api/estado sigue igual que en app.py
+  // recalculando va solo en el resumen (lo lee el cron): /api/estado sigue igual que en datos.py
   return { texto, resumen: { ...resumen, recalculando } };
 }
 
 const cerrarDia = (ctx, fecha, pj) =>
   `{"fecha":${JSON.stringify(fecha)},"etiqueta":${JSON.stringify(etiquetaDeDia(fecha, ctx.hoy))},"partidos":[${pj.join(",")}]}`;
 
-// Lo que app.py llamaba debug_busqueda: de dónde salió cada calendario.
+// Lo que datos.py llamaba debug_busqueda: de dónde salió cada calendario.
 function construirDebug(ctx, calendarios, filas) {
   const porJugar = {};
   for (const f of filas) porJugar[f.liga] = (porJugar[f.liga] || 0) + 1;

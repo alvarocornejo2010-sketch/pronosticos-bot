@@ -1,7 +1,7 @@
 """
 Mide cómo predecir la Champions: la fuerza de cada equipo en SU liga nacional,
 el nivel de cada liga y su historial en la propia Champions, y ajusta las
-constantes de app.py (FACTOR_LIGA, FACTOR_OTRA_LIGA, EXPONENTE_FUERZA_CHAMPIONS,
+constantes de modelo.py (FACTOR_LIGA, FACTOR_OTRA_LIGA, EXPONENTE_FUERZA_CHAMPIONS,
 ESCALA_CHAMPIONS y K_HISTORIAL_CHAMPIONS).
 
 El modelo de liga mide a un equipo con sus partidos en la misma competición.
@@ -13,7 +13,7 @@ por el nivel de la liga (dominar la Eredivisie no es dominar la Premier; ese
 nivel solo se ve donde se cruzan ligas, en la propia Champions) y se corrige
 con su historial en la Champions: lo que marcó y encajó en sus partidos de esta
 temporada y la anterior frente a lo esperado de un equipo de su nivel de liga
-contra esos rivales (historial_champions en app.py).
+contra esos rivales (historial_champions en datos.py).
 
 Datos: openfootball, sin token. La Champions 2022/23 a 2025/26 (628 partidos)
 del repositorio champions-league, en formato de texto, y las ligas nacionales
@@ -21,7 +21,7 @@ del repositorio champions-league, en formato de texto, y las ligas nacionales
 (afinar_liga.cargar). Los equipos de ligas que no están en el plan (Bélgica,
 Austria, Escocia...) cuentan como un equipo medio de "otra liga". Usa
 ajustar_fuerzas, fuerza_equipo, historial_champions, multiplicadores_historial,
-calcular_xg_champions, calcular_poisson y las constantes de app.py, no una copia.
+calcular_xg_champions, calcular_poisson y las constantes de modelo.py, no una copia.
 
 Compara, con validación cruzada de 5 bloques y dejando fuera una temporada
 entera cada vez (cada partido se predice con un ajuste que no lo ha visto):
@@ -31,8 +31,8 @@ entera cada vez (cada partido se predice con un ajuste que no lo ha visto):
     < 1, porque los grandes arrasan en su liga y tomada tal cual exagera.
   - + historial en la Champions: el de la app.
 
-Lo esperado del historial usa los niveles y la escala que tiene app.py: si el
-ajuste los cambia mucho, se ponen en app.py y se corre otra vez (con los de
+Lo esperado del historial usa los niveles y la escala que tiene modelo.py: si el
+ajuste los cambia mucho, se ponen en modelo.py y se corre otra vez (con los de
 ahora, una segunda vuelta mueve los niveles 0.02 como mucho).
 
 Uso:
@@ -54,11 +54,8 @@ import numpy as np
 import requests
 from scipy.optimize import minimize
 
-# app.py exige estas variables al importarse; aquí no se pide nada a football-data.
-os.environ.setdefault("FOOTBALL_DATA_TOKEN", "sin_uso_en_este_script")
-os.environ.setdefault("UPDATE_SECRET", "afinar_champions_dummy_secret")
-
-import app  # noqa: E402
+import datos  # noqa: E402
+import modelo  # noqa: E402
 import afinar_liga  # noqa: E402
 
 URL_CL = "https://raw.githubusercontent.com/openfootball/champions-league/master/{t}/cl.txt"
@@ -71,7 +68,7 @@ LIGA_DE_PAIS = {"ENG": "PL", "ESP": "PD", "ITA": "SA", "GER": "BL1", "FRA": "FL1
 OTRA = "otra"
 NIVELES = list(FICHERO_LIGA) + [OTRA]
 BLOQUES = 5
-K_CL = None             # el K con que se ancla la media de la Champions (None: el de app.py)
+K_CL = None             # el K con que se ancla la media de la Champions (None: el de modelo.py)
 SIGMA_NIVEL = 0.30      # prior del log-factor de cada liga: a 1 sigma, ±35% de goles
 
 
@@ -179,8 +176,8 @@ class Liga:
         if previa[2] >= 100:
             ancla = (previa[0] / previa[2], previa[1] / previa[2])
         else:
-            ancla = (app.PRIOR_AVG_LOCAL, app.PRIOR_AVG_VISITA)
-        k = app.K_LIGA
+            ancla = (modelo.PRIOR_AVG_LOCAL, modelo.PRIOR_AVG_VISITA)
+        k = modelo.K_LIGA
         return {"avg_local": (actual[0] + k * ancla[0]) / (actual[2] + k),
                 "avg_visita": (actual[1] + k * ancla[1]) / (actual[2] + k)}
 
@@ -191,7 +188,7 @@ class Liga:
         if d not in self.memo:
             s = temporada_de(d)
             previa = self.partidos[s - 1] if len(self.partidos[s - 1]) >= 100 else []
-            fz = app.ajustar_fuerzas(previa, self.partidos[s], previa2=self.partidos[s - 2])
+            fz = modelo.ajustar_fuerzas(previa, self.partidos[s], previa2=self.partidos[s - 2])
             self.memo[d] = self.ultimas[s] = fz
         return self.memo[d]
 
@@ -236,7 +233,7 @@ def preparar():
     # mismo día: primero se predice la Champions y luego se registra la liga
     eventos.sort(key=lambda e: (e[0], e[1]))
 
-    hoy = app.ahora().isoformat()
+    hoy = datos.ahora().isoformat()
     liga_equipo = {n: {"liga": l, "actualizado": hoy} for n, l in liga_de.items()}
     totales = defaultdict(lambda: [0, 0, 0])
     historial = defaultdict(lambda: defaultdict(list))   # temporada -> equipo -> [[rival, casa, gf, gc]]
@@ -262,10 +259,10 @@ def preparar():
         # la media de la Champions como la ve la app: la temporada en curso anclada en la anterior
         act, prev = totales[s], totales[s - 1]
         hay_previa = prev[2] >= 100
-        ancla = (prev[0] / prev[2], prev[1] / prev[2]) if hay_previa else (app.PRIOR_AVG_LOCAL, app.PRIOR_AVG_VISITA)
-        k = K_CL if K_CL is not None else app.K_LIGA
+        ancla = (prev[0] / prev[2], prev[1] / prev[2]) if hay_previa else (modelo.PRIOR_AVG_LOCAL, modelo.PRIOR_AVG_VISITA)
+        k = K_CL if K_CL is not None else modelo.K_LIGA
         mu = ((act[0] + k * ancla[0]) / (act[2] + k), (act[1] + k * ancla[1]) / (act[2] + k))
-        # la caché que tendría la app ese día: el historial lo calcula app.historial_champions
+        # la caché que tendría la app ese día: el historial lo calcula datos.historial_champions
         cache = {"liga_equipo": liga_equipo, "fixtures": {},
                  "ligas": {"CL": {"avg_local": mu[0], "avg_visita": mu[1], "historial": historial[s]}},
                  "priors": {"CL": {"avg_local": ancla[0], "avg_visita": ancla[1], "historial": historial[s - 1]}}
@@ -275,13 +272,13 @@ def preparar():
             equipo = m[campo]
             liga = liga_de[equipo]
             if liga:
-                f = app.fuerza_equipo(ligas[liga].fuerzas(d), equipo)
+                f = modelo.fuerza_equipo(ligas[liga].fuerzas(d), equipo)
                 a, df = f["ataque"], f["defensa"]
             else:
                 a, df = 1.0, 1.0
-            factor = app.FACTOR_LIGA.get(liga, app.FACTOR_OTRA_LIGA)
+            factor = modelo.FACTOR_LIGA.get(liga, modelo.FACTOR_OTRA_LIGA)
             fila["liga_" + lado], fila["at_" + lado], fila["def_" + lado] = liga or OTRA, a, df
-            fila["h_" + lado] = app.historial_champions(equipo, factor, cache)
+            fila["h_" + lado] = datos.historial_champions(equipo, factor, cache)
         filas.append(fila)
         pendientes.append(m)
     return filas
@@ -345,7 +342,7 @@ def ajustar(d, modo):
 
 
 def brier(gl, gv, ll, lv):
-    pr = app.calcular_poisson(round(float(ll), 2), round(float(lv), 2))
+    pr = modelo.calcular_poisson(round(float(ll), 2), round(float(lv), 2))
     p = [pr["prob_local"] / 100, pr["prob_empate"] / 100, pr["prob_visita"] / 100]
     y = 0 if gl > gv else 1 if gl == gv else 2
     return sum((p[i] - (1 if i == y else 0)) ** 2 for i in range(3))
@@ -412,26 +409,26 @@ Z_PROBADOS = (-0.06, -0.04, -0.02, 0.0, 0.01, 0.02, 0.03, 0.04, 0.06)   # negati
 
 
 def xg_app(filas):
-    """Los goles esperados de cada partido con la fórmula y las constantes de app.py."""
-    b = app.EXPONENTE_FUERZA_CHAMPIONS
+    """Los goles esperados de cada partido con la fórmula y las constantes de modelo.py."""
+    b = modelo.EXPONENTE_FUERZA_CHAMPIONS
     xs = []
     for f in filas:
         lado = {}
         for x in "lv":
-            at, de = app.multiplicadores_historial(f["h_" + x])
+            at, de = modelo.multiplicadores_historial(f["h_" + x])
             lado[x] = {"ataque": f["at_" + x] ** b, "defensa": f["def_" + x] ** b, "ataque_cl": at, "defensa_cl": de,
-                       "factor": app.FACTOR_LIGA.get(f["liga_" + x], app.FACTOR_OTRA_LIGA)}
-        xs.append(app.calcular_xg_champions(lado["l"], lado["v"], {"avg_local": f["mu_l"], "avg_visita": f["mu_v"]}))
+                       "factor": modelo.FACTOR_LIGA.get(f["liga_" + x], modelo.FACTOR_OTRA_LIGA)}
+        xs.append(modelo.calcular_xg_champions(lado["l"], lado["v"], {"avg_local": f["mu_l"], "avg_visita": f["mu_v"]}))
     return np.array(xs, dtype=float)
 
 
 def rejilla_goles(xl, xv, mu_l, mu_v, t, z):
-    """La rejilla de los mercados de goles de app.mercados_de_goles, para todos los
+    """La rejilla de los mercados de goles de modelo.mercados_de_goles, para todos los
     partidos a la vez: el total acercado a la media (t: ENCOGER_TOTAL) y el 0 de cada
     equipo un z más bajo (MENOS_CEROS)."""
     total, media = xl + xv, mu_l + mu_v
     escala = (media + t * (total - media)) / total
-    return afinar_liga.rejillas(xl * escala, xv * escala, app.RHO_EMPATES, z)
+    return afinar_liga.rejillas(xl * escala, xv * escala, modelo.RHO_EMPATES, z)
 
 
 def puntos(r, gl, gv):
@@ -443,7 +440,7 @@ def puntos(r, gl, gv):
 
 
 def goles():
-    """Los mercados de goles de la Champions con las constantes de app.py: cuánto
+    """Los mercados de goles de la Champions con las constantes de modelo.py: cuánto
     aportan frente a la base "equipo medio", si sus % cuadran con lo que pasó y si
     ENCOGER_TOTAL y MENOS_CEROS (elegidos con las ligas) le van bien también aquí.
     Para eso se eligen dejando fuera una temporada entera cada vez, por la log loss
@@ -454,16 +451,16 @@ def goles():
     col = lambda k: np.array([f[k] for f in filas], dtype=float)   # noqa: E731
     gl, gv, mu_l, mu_v = col("gl"), col("gv"), col("mu_l"), col("mu_v")
     temp = np.array([f["temporada"] for f in filas])
-    t0, z0 = app.ENCOGER_TOTAL, app.MENOS_CEROS
+    t0, z0 = modelo.ENCOGER_TOTAL, modelo.MENOS_CEROS
     print(f"Champions {TEMPORADAS_CL[0]} a {TEMPORADAS_CL[-1]}: {len(filas)} partidos con resultado. "
           f"Goles por partido: {np.mean(gl + gv):.2f}; el modelo espera {np.mean(xl + xv):.2f} "
           f"y la media de la Champions es {np.mean(mu_l + mu_v):.2f}.")
 
     r = rejilla_goles(xl, xv, mu_l, mu_v, t0, z0)
     app_ = puntos(r, gl, gv)
-    base = puntos(afinar_liga.rejillas(mu_l, mu_v, app.RHO_EMPATES, z0), gl, gv)
+    base = puntos(afinar_liga.rejillas(mu_l, mu_v, modelo.RHO_EMPATES, z0), gl, gv)
     tal_cual = puntos(rejilla_goles(xl, xv, mu_l, mu_v, 1.0, 0.0), gl, gv)
-    print(f"\nCon las constantes de app.py (ENCOGER_TOTAL {t0}, MENOS_CEROS {z0}): skill frente a la base "
+    print(f"\nCon las constantes de modelo.py (ENCOGER_TOTAL {t0}, MENOS_CEROS {z0}): skill frente a la base "
           f"'equipo medio', diferencia de Brier con los goles esperados tal cual (sin acercar ni bajar el 0) "
           f"y lo que daba frente a lo que pasó")
     for k, (m, ocurre) in CASILLAS.items():
@@ -498,7 +495,7 @@ def goles():
         elegido[fuera] = rejas[(t, z)][fuera]
         d, se = afinar_liga.pareado(rejas[(t, z)][fuera], rejas[(t0, z0)][fuera])
         print(f"  {s}/{(s + 1) % 100:02d} ({fuera.sum()} partidos): elige t {t}, z {z}; "
-              f"frente a los de app.py {d:+.4f} ({d / se:+.1f} se)")
+              f"frente a los de modelo.py {d:+.4f} ({d / se:+.1f} se)")
     d, se = afinar_liga.pareado(elegido, rejas[(t0, z0)])
     print(f"  en total: {d:+.4f} ± {se:.4f} ({d / se:+.1f} se)")
 
@@ -533,19 +530,19 @@ def main():
         print(f"  {c:5} {math.exp(s[c] - centro):.2f}   ({plazas.count(c)} plazas)")
 
     # la fórmula de la app, con sus constantes de ahora, sobre los mismos partidos
-    b = app.EXPONENTE_FUERZA_CHAMPIONS
+    b = modelo.EXPONENTE_FUERZA_CHAMPIONS
     total = 0.0
     for f in filas:
         lado = {}
         for x in "lv":
-            at, de = app.multiplicadores_historial(f["h_" + x])
+            at, de = modelo.multiplicadores_historial(f["h_" + x])
             lado[x] = {"ataque": f["at_" + x] ** b, "defensa": f["def_" + x] ** b, "ataque_cl": at, "defensa_cl": de,
-                       "factor": app.FACTOR_LIGA.get(f["liga_" + x], app.FACTOR_OTRA_LIGA)}
-        xl, xv = app.calcular_xg_champions(lado["l"], lado["v"], {"avg_local": f["mu_l"], "avg_visita": f["mu_v"]})
+                       "factor": modelo.FACTOR_LIGA.get(f["liga_" + x], modelo.FACTOR_OTRA_LIGA)}
+        xl, xv = modelo.calcular_xg_champions(lado["l"], lado["v"], {"avg_local": f["mu_l"], "avg_visita": f["mu_v"]})
         total += brier(f["gl"], f["gv"], xl, xv)
     ll, lv = lambdas(p, d, "historial")
     ajuste = np.mean([brier(*x) for x in zip(d.gl, d.gv, ll, lv)])
-    print(f"\nLa fórmula de app.py con sus constantes: Brier {total / len(filas):.4f} "
+    print(f"\nLa fórmula de modelo.py con sus constantes: Brier {total / len(filas):.4f} "
           f"(el ajuste con todos los partidos: {ajuste:.4f}, dentro de la muestra).")
 
 

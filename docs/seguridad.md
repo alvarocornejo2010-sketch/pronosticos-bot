@@ -16,12 +16,13 @@ la cuenta; para que los siguientes no lo lleven: GitHub → Settings → Emails 
 - `FOOTBALL_DATA_TOKEN`: la clave de la API. Render → Environment y Cloudflare
   → Settings → Variables and Secrets (tipo Secret). Viaja en la cabecera
   `X-Auth-Token`, nunca en la URL, y no se escribe en ningún log.
-- `UPDATE_SECRET` (12 caracteres o más): protege `/actualizar` y `/validar`. Se
-  compara en tiempo constante (`hmac.compare_digest` en bytes en Python;
-  SHA-256 + `timingSafeEqual` en el Worker). Va en la URL (`?token=`), así que
+- `UPDATE_SECRET` (12 caracteres o más): protege `/actualizar` y `/validar` del Worker
+  (desde dic 2026 Flask ya no las tiene: ver "Arquitectura" en `docs/arquitectura.md`). Se
+  compara en tiempo constante (SHA-256 + `timingSafeEqual` en el Worker; en Flask era
+  `hmac.compare_digest` en bytes). Va en la URL (`?token=`), así que
   queda en el historial del navegador y en los logs de Render y Cloudflare, que
   solo ve el dueño de la cuenta: no pegar esa URL en ningún sitio público. Si
-  se filtra, se cambia en los dos paneles y listo (no hay nada más atado a él).
+  se filtra, se cambia en el panel de Cloudflare y listo (no hay nada más atado a él).
 - `TURNSTILE_SECRET`, solo en Cloudflare (tipo Secret, con `TURNSTILE_SITEKEY`,
   que es pública: ver "Cuentas" en `docs/cuentas.md`). Si se filtra, se rota en Cloudflare →
   Turnstile y se cambia en el panel.
@@ -45,8 +46,8 @@ respuestas JSON llevan `default-src 'none'`.
 antes del DOM (también los textos de error); las consultas a D1 van todas con
 parámetros (`?1`), sin pegar texto; el JSON que se monta a mano en el Worker
 sale siempre de `JSON.stringify`; los escudos solo pasan si son `https://`;
-`REDIRIGIR_A` antepone un origen fijo, así que no sirve para redirigir a otro
-sitio; un error 500 del Worker no enseña el detalle (va a los logs). Los CSV de
+`REDIRIGIR_A` (quitado en dic 2026) anteponía un origen fijo, así que no servía para
+redirigir a otro sitio; un error 500 del Worker no enseña el detalle (va a los logs). Los CSV de
 football-data.co.uk (modelo 6) no llegan nunca a la web: de cada fila solo se queda la
 fecha, los dos nombres reducidos a letras y números (`clave_tiros`), que solo sirven para
 casarlos, y números de hasta 6 cifras (`_entero`); lo demás se descarta. La petición sale

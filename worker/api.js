@@ -42,7 +42,7 @@ export class ClienteAPI {
   }
 
   // calendario=true: los calendarios se piden aunque se haya gastado el número
-  // de peticiones, como en app.py (sin ellos no hay ni lista de partidos), pero
+  // de peticiones, como en datos.py (sin ellos no hay ni lista de partidos), pero
   // nunca después de un 429.
   async get(ruta, params = {}, { calendario = false, grande = false } = {}) {
     if (this.limitada) throw new SinPresupuesto("la API pidió esperar (429)");
@@ -59,7 +59,7 @@ export class ClienteAPI {
     try {
       resp = await this.fetch(url.toString(), {
         headers: { "X-Auth-Token": this.token, "User-Agent": "pronosticos-bot (Cloudflare Workers)" },
-        signal: AbortSignal.timeout(30000),   // como el timeout=30 de requests en app.py
+        signal: AbortSignal.timeout(30000),   // como el timeout=30 de requests en datos.py
       });
     } finally {
       this.ultima = Date.now();

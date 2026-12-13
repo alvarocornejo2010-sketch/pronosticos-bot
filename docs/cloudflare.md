@@ -2,7 +2,7 @@
 
 Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
 
-`worker/` es `app.py` + `validacion.py` pasados a JavaScript función a función,
+`worker/` es `modelo.py` + `datos.py` + `validacion.py` (antes todo en `app.py`) pasados a JavaScript función a función,
 con las mismas cachés, validez, orden y redondeos. **Mismos números:**
 `test_paridad.py` corre el modelo de los dos lados con miles de casos (goles
 esperados, 1X2, mercados, Champions, validación entera, redondeo, ascendidos y
@@ -13,7 +13,7 @@ suben a la Premier y bajan a la Championship): 0 diferencias entre Flask y el
 Worker, también con 1 de cada 5 peticiones respondida con 429. Esa prueba está en
 `pruebas/` (ver "Pruebas automáticas" en `docs/pruebas.md`).
 
-Ficheros: `config.js` (constantes, las mismas de `app.py`), `modelo.js` (el
+Ficheros: `config.js` (constantes, las mismas de `modelo.py` y `datos.py`), `modelo.js` (el
 modelo y un `redondear` que imita a `round()` de Python, empates al par
 incluidos), `actualizacion.js` (la pasada), `validacion.js`, `metricas.js`
 (Brier, LogLoss, acierto y calibración, los de `validacion.py`), `registro.js`
@@ -122,7 +122,7 @@ cuesta peticiones: cuando la pasada baja lo jugado de una competición
 marcadores con las predicciones de esa competición que no tienen resultado
 (`liquidar`). Solo cuenta lo publicado antes de empezar. La base usa la media de
 liga con la que se calculó la ficha (`media_local`/`media_visita`, también en
-`app.py` para que `/api/estado` sea igual en los dos). Para la última jornada
+`datos.py` para que `/api/estado` sea igual en los dos). Para la última jornada
 de una temporada o la de antes de un parón ya no se pide esa liga, así que una
 pasada que acaba con la ventana al día (o sin partidos) mira qué competiciones
 tienen partidos terminados (2 h 30 después de empezar) sin resultado y con lo
@@ -159,22 +159,22 @@ de una vez eran ~10 ms. Van en el orden en que se liquidaron (`resultados.liquid
 que lo que se liquida mientras tanto lo lee una parte siguiente, sin contarse dos veces; y
 hasta que termina, `versiones` sale vacío. El total y las ligas no se tocan.
 
-**Cambios respecto a `app.py`** (ninguno toca el modelo):
+**Cambios respecto a la pasada de Python (`datos.py`)** (ninguno toca el modelo):
 - un 429 de la API no se calcula a ciegas: el partido espera al minuto
-  siguiente (`app.py` lo publicaba solo con la media de liga, 24 h);
+  siguiente (`datos.py` lo publica solo con la media de liga, 24 h);
 - una petición que falla no se repite partido tras partido en la misma pasada;
 - si el calendario cambia la hora o el nombre de un partido ya calculado, la
-  ficha se corrige sin recalcular (`app.py` enseñaba la hora vieja hasta 24 h);
+  ficha se corrige sin recalcular (`datos.py` enseña la hora vieja hasta 24 h);
 - un partido por jugar que deja de venir en el calendario se conserva hasta que
   falta en dos descargas seguidas (`VECES_AUSENTE`; la cuenta va en `ausentes`
   de la sección `calendario`). Y si una descarga falla, los partidos que ya había
-  se quedan (`app.py` borraba la liga entera y la rehacía con lo que llegara).
+  se quedan (`datos.py` borra la liga entera y la rehace con lo que llegue).
   football-data responde a veces 200 con la lista incompleta: el 21 oct 2026, a
   las 09:14 de Lima, dio 5 de los 11 partidos de LaLiga de la semana, y los otros
   6 seguían programados. La web los perdió dos horas;
 - una predicción caducada (24 h) se sigue enseñando hasta que la nueva está
   calculada; solo sale sin números un partido que nunca tuvo predicción
-  (`app.py` la quitaba al caducar). Como las predicciones se calculan casi
+  (`datos.py` la quita al caducar). Como las predicciones se calculan casi
   todas a la vez, caducan casi a la vez: sin esto, cada noche media semana
   salía "sin calcular" durante los ~20 minutos del recálculo (oct 2026). El
   resumen lleva `recalculando` (las que se están rehaciendo), que

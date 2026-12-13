@@ -18,9 +18,12 @@ Corre en dos sitios con la misma lógica:
 
 - **Cloudflare Workers** (`worker/`, oct 2026): la web pública desde el 18 oct
   2026. JavaScript, base D1 y un cron por minuto. Ver "Cloudflare: cómo funciona" en `docs/cloudflare.md`.
-- **Render** (`app.py`, Flask): la versión de siempre, **suspendida desde el 18
-  oct 2026**. Sigue siendo la referencia del modelo: la usan `afinar_liga.py`,
-  `afinar_champions.py`, `validacion.py` y `test_paridad.py`, en local.
+- **Python** (`modelo.py`, `datos.py`, `validacion.py`): la referencia del modelo, en
+  local. `modelo.py` es el modelo solo (sin red, Flask ni hilos); `datos.py`, la pasada
+  que baja los datos y llena la web; los importan `afinar_liga.py`, `afinar_champions.py`,
+  `validacion.py` y `test_paridad.py`. Encima, `app.py` (Flask), una capa fina que sirve la
+  web y lo que dejó la pasada: era la de **Render, suspendido desde el 18 oct 2026** y
+  que no va a volver, y hoy la usan las pruebas (ver "Arquitectura" en `docs/arquitectura.md`).
 
 - Repo: `pronosticos-bot`
 - Carpeta local: `C:\Users\Alvaro\Desktop\webapp`
@@ -30,7 +33,7 @@ Corre en dos sitios con la misma lógica:
   (funcionando desde el 18 oct 2026). En Settings → Domains sale también
   `*-pronosticos-bot.alvarocornejo2010.workers.dev`: es el patrón de las URLs de
   Preview, no la web (ver "Cloudflare: cómo se despliega" en `docs/despliegue.md`).
-- Ficheros clave: `app.py`, `public/index.html`, `public/app.js`,
+- Ficheros clave: `modelo.py`, `datos.py`, `app.py`, `public/index.html`, `public/app.js`,
   `validacion.py`, `worker/`, `wrangler.jsonc`, `test_paridad.py`, `pruebas/`,
   `.github/workflows/`, `afinar_liga.py`, `afinar_champions.py`, `diagnostico.py`
 - **El repo es público**: todo lo que se sube (y su historial) lo ve cualquiera.
@@ -40,7 +43,8 @@ Corre en dos sitios con la misma lógica:
 
 - Python 3.12.7 en Render (el default de Render es 3.14 y rompe scipy — fijar
   versión explícitamente, `runtime.txt`). En local: 3.14.
-- Flask + gunicorn (`gunicorn app:app`), scipy para el modelo Poisson.
+- Flask (`app.py`, solo para las pruebas y ver la web en local) y scipy para el modelo
+  Poisson (`modelo.py`). gunicorn queda en `requirements.txt` de cuando iba en Render.
 - Datos: football-data.org, plan free (10 peticiones/minuto, sin acceso a
   temporadas 2021/2022 — devuelven HTTP 403). Y los tiros a puerta de cada partido,
   de football-data.co.uk (gratis, sin cuenta: un CSV por liga y temporada; ver "El
@@ -76,7 +80,7 @@ Cada una, con el archivo donde está el detalle.
   (`docs/interfaz.md`, `docs/seguridad.md`).
 - **Todo lo que llega de la API pasa por `esc()`** antes del DOM, y las consultas a D1 van
   con parámetros (`?1`), sin pegar texto (`docs/seguridad.md`).
-- **El modelo vive dos veces**: `app.py`/`validacion.py` y `worker/`. Un cambio va en los
+- **El modelo vive dos veces**: `modelo.py`/`datos.py`/`validacion.py` y `worker/`. Un cambio va en los
   dos, `python test_paridad.py` da "todo igual" y `bash pruebas/e2e.sh`, 0 diferencias; y
   se sube `VERSION_MODELO` en los dos (`docs/modelo.md`, `docs/pruebas.md`).
 - **Elegir con unas temporadas y juzgar con otras:** los parámetros del modelo se eligen
@@ -105,14 +109,14 @@ Cada una, con el archivo donde está el detalle.
 El detalle de cada parte vive en `docs/`. Leer el archivo que toque antes de trabajar en
 esa parte (no se cargan solos):
 
-- `docs/arquitectura.md`: cómo funciona `app.py` (actualización por presupuesto,
-  planificador, coste en Render), la lista de endpoints y lo que pasa en cada deploy.
-  Al añadir o cambiar una ruta.
+- `docs/arquitectura.md`: los tres archivos de Python (`modelo.py`, `datos.py`, `app.py`),
+  la pasada por presupuesto, lo que se quitó de Render y la lista de endpoints. Al añadir o
+  cambiar una ruta, o al tocar el lado de Python.
 - `docs/interfaz.md`: la web (`public/index.html` y `app.js`): sondeo con ETag, huellas,
   tableros, tabla, detalle de un partido, redondeos, rutas por hash, tipografía y colores.
   Antes de tocar la interfaz.
 - `docs/cloudflare.md`: el Worker: ficheros, límites de CPU, tablas de D1, pasadas
-  muertas, validación por pasos, registro en vivo y en qué se aparta de `app.py`. Antes de
+  muertas, validación por pasos, registro en vivo y en qué se aparta de `datos.py`. Antes de
   tocar `worker/`.
 - `docs/despliegue.md`: cómo se despliega en Cloudflare (Workers Builds, Previews,
   secretos, Logs) y cómo se desplegaba en Render. Al fusionar o al depurar un despliegue.
@@ -157,11 +161,11 @@ esa parte (no se cargan solos):
   el test pareado. Elegir y juzgar con los mismos partidos es lo que en sept 2026
   hacía que todo pareciera ruido o señal según el día. Los de la Champions, por
   `afinar_champions.py`.
-- El modelo vive dos veces: `app.py`/`validacion.py` (Python, lo que miden las
+- El modelo vive dos veces: `modelo.py`/`datos.py`/`validacion.py` (Python, lo que miden las
   herramientas de afinado) y `worker/` (lo que publica Cloudflare). Un cambio
   va en los dos y `python test_paridad.py` tiene que dar "todo igual", y
   `bash pruebas/e2e.sh`, 0 diferencias (GitHub los corre en cada PR).
-- Al cambiar el modelo, subir `VERSION_MODELO` (en `app.py` y en
+- Al cambiar el modelo, subir `VERSION_MODELO` (en `modelo.py` y en
   `worker/config.js`): las fuerzas guardadas se recalculan, las predicciones de
   otra versión se rehacen en unos minutos (la web enseña las de antes mientras
   tanto) y la validación de Cloudflare, que D1 conserva, se repite sola.
@@ -169,6 +173,7 @@ esa parte (no se cargan solos):
   la semana entera en cada pasada sin medirlo antes (ver "Cloudflare: cómo
   funciona" en `docs/cloudflare.md`).
 - Antes de depurar "la web no se actualiza", mirar primero qué versión está
-  viva: Cloudflare → Deployments (y sus Logs), o Render → Events.
-- Los hilos de fondo (keep-alive, actualizador) solo se activan si existe
-  `RENDER_EXTERNAL_URL` — en local no consumen cuota de API al importar `app.py`.
+  viva: Cloudflare → Deployments (y sus Logs).
+- `modelo.py` no puede importar nada de red, disco, Flask ni hilos: es lo que importan las
+  herramientas de afinado y las pruebas. Lo que pide datos va en `datos.py`, y lo de Flask,
+  en `app.py`. Importar cualquiera de los tres no gasta cuota de la API.

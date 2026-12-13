@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prueba de punta a punta: Flask (app.py + validacion.py) y el Worker (wrangler dev,
+# Prueba de punta a punta: la pasada de Python (datos.py + validacion.py, servida por Flask, app.py) y el Worker (wrangler dev,
 # con su D1 local y el cron lanzado a mano) contra la API falsa, que es determinista.
 # Los dos tienen que servir exactamente lo mismo en /api/estado, /api/ligas y
 # /api/validacion; ninguna pasada puede morir; y, con la web llena, todas las
@@ -111,14 +111,14 @@ for c, x in d.items():
     else:
         assert x['partidos_fuerzas'] > x['ancla_partidos'] + x['partidos_esta_temporada'] + 100, (c, x)
 print('partidos de las fuerzas:', ', '.join(f\"{c} {x['partidos_fuerzas']}\" for c, x in d.items() if c != 'CL'))"
-(cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=tiros_dummy_secret python3 -c "
-import app
-app.TIROS_BASE = 'http://127.0.0.1:9'          # nadie escucha: el CSV falla
+(cd "$REPO" && python3 -c "
+import datos, modelo
+datos.TIROS_BASE = 'http://127.0.0.1:9'          # nadie escucha: el CSV falla
 cache = {}
-e = app.obtener_tiros_liga('PL', 2026, 'actual', cache)
+e = datos.obtener_tiros_liga('PL', 2026, 'actual', cache)
 assert e['fallo'] and e['filas'] == [], e
-assert app.obtener_tiros_liga('PL', 2026, 'actual', cache) is e   # no se pide en cada pasada
-f = app.ajustar_fuerzas(app.casar_tiros([[20000 + k, k % 4, (k + 1) % 4, 1, 0] for k in range(40)], e['filas']), [])
+assert datos.obtener_tiros_liga('PL', 2026, 'actual', cache) is e   # no se pide en cada pasada
+f = modelo.ajustar_fuerzas(modelo.casar_tiros([[20000 + k, k % 4, (k + 1) % 4, 1, 0] for k in range(40)], e['filas']), [])
 assert f['con_tiros'] == 0 and f['exponente'] == 1.0, f
 print('Flask: un CSV de tiros que falla se apunta, no se pide en cada pasada y el modelo sigue con los goles')")
 
@@ -139,7 +139,7 @@ python3 "$REPO/pruebas/compartir.py" "$P_W"
 
 echo "== Instalable y buscadores"
 python3 "$REPO/pruebas/descubrir.py" "$P_W"
-(cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=privacidad_dummy_secret python3 -c "import app; r = app.app.test_client().get('/privacidad'); assert r.status_code == 200 and 'Ley N.º 29733' in r.get_data(as_text=True) and \"script-src 'self'\" in r.headers['Content-Security-Policy'], r; print('Flask: /privacidad es la misma página, con la CSP de la web')")
+(cd "$REPO" && python3 -c "import app; r = app.app.test_client().get('/privacidad'); assert r.status_code == 200 and 'Ley N.º 29733' in r.get_data(as_text=True) and \"script-src 'self'\" in r.headers['Content-Security-Policy'], r; print('Flask: /privacidad es la misma página, con la CSP de la web')")
 
 echo "== Visitas"
 python3 "$REPO/pruebas/visitas.py" "$P_W" secreto_de_prueba_123
@@ -152,26 +152,26 @@ python3 "$REPO/pruebas/porra.py" "$P_W" "$TMP/d1"
 
 echo "== Avisos de Mis equipos"
 node --no-warnings "$REPO/pruebas/avisos.mjs" "$P_W" "$P_INS" "$P_API" "$TMP/d1" "$TMP/wrangler.log" secreto_de_prueba_123 "$MAX_MS"
-(cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=avisos_dummy_secret python3 -c "import app; r = app.app.test_client().get('/api/avisos').get_json(); assert r == {'disponible': False}, r; print('Flask: /api/avisos responde disponible: false')")
+(cd "$REPO" && python3 -c "import app; r = app.app.test_client().get('/api/avisos').get_json(); assert r == {'disponible': False}, r; print('Flask: /api/avisos responde disponible: false')")
 
 echo "== Página de cada equipo"
 python3 "$REPO/pruebas/equipos.py" "$P_W" "$P_INS" "$TMP/d1" "$MAX_MS"
-(cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=equipos_dummy_secret python3 -c "import app; c = app.app.test_client(); r = c.get('/api/equipo/86').get_json(); assert r['estado'] == 'no_disponible', r; assert c.get('/equipo/86').status_code == 200; print('Flask: /api/equipo responde no_disponible y /equipo/86 es la web')")
+(cd "$REPO" && python3 -c "import app; c = app.app.test_client(); r = c.get('/api/equipo/86').get_json(); assert r['estado'] == 'no_disponible', r; assert c.get('/equipo/86').status_code == 200; print('Flask: /api/equipo responde no_disponible y /equipo/86 es la web')")
 
 echo "== Previa de cada partido"
 python3 "$REPO/pruebas/previa.py" "$P_W" "$P_INS" "$TMP/d1" "$MAX_MS"
-(cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=previa_dummy_secret python3 -c "import app; r = app.app.test_client().get('/api/previa/123').get_json(); assert r['estado'] == 'no_disponible', r; print('Flask: /api/previa responde no_disponible')")
+(cd "$REPO" && python3 -c "import app; r = app.app.test_client().get('/api/previa/123').get_json(); assert r['estado'] == 'no_disponible', r; print('Flask: /api/previa responde no_disponible')")
 
 echo "== Historial de aciertos"
 python3 "$REPO/pruebas/resultados.py" "$P_W" "$P_INS" "$TMP/d1" "$MAX_MS"
-(cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=resultados_dummy_secret python3 -c "import app; c = app.app.test_client(); r = c.get('/api/resultados').get_json(); assert r['estado'] == 'no_disponible', r; assert c.get('/resultados').status_code == 200 and c.get('/resultados/2026-10-26').status_code == 200; print('Flask: /api/resultados responde no_disponible y /resultados es la web')")
+(cd "$REPO" && python3 -c "import app; c = app.app.test_client(); r = c.get('/api/resultados').get_json(); assert r['estado'] == 'no_disponible', r; assert c.get('/resultados').status_code == 200 and c.get('/resultados/2026-10-26').status_code == 200; print('Flask: /api/resultados responde no_disponible y /resultados es la web')")
 
 echo "== Interfaz (Playwright)"
 node "$REPO/pruebas/interfaz.mjs" "$P_W" "$P_API"
 
 echo "== Calendario de Mis equipos"
 python3 "$REPO/pruebas/ics.py" "$P_W" "$P_INS" "$TMP/d1" secreto_de_prueba_123 "$MAX_MS"
-(cd "$REPO" && FOOTBALL_DATA_TOKEN=sin_uso UPDATE_SECRET=calendario_dummy_secret python3 -c "import app; r = app.app.test_client().post('/api/calendario', json={}); assert r.status_code == 404 and r.get_json() == {'disponible': False}, r; print('Flask: /api/calendario no existe')")
+(cd "$REPO" && python3 -c "import app; r = app.app.test_client().post('/api/calendario', json={}); assert r.status_code == 404 and r.get_json() == {'disponible': False}, r; print('Flask: /api/calendario no existe')")
 
 echo "== Limpieza del día"
 python3 "$REPO/pruebas/limpieza.py" "$P_W" "$TMP/d1"

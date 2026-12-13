@@ -1,5 +1,5 @@
 """football-data.org de mentira y determinista: la misma URL da siempre la misma
-respuesta, así Flask (app.py) y el Worker ven exactamente los mismos datos.
+respuesta, así la pasada de Python (datos.py) y el Worker ven exactamente los mismos datos.
 Además de /v4/..., responde a /__stats (peticiones recibidas), /__reset,
 /__limite?n=N (un 429 cada N peticiones), /__jugar?si=1 (los partidos del último
 calendario pasan a estar jugados, para el registro en vivo) y

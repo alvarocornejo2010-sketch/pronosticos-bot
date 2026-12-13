@@ -149,7 +149,7 @@ huecos) más el Brasileirão (2020 y 2026), 102 temporadas y 35.586 partidos, ca
 predicho solo con lo jugado en días anteriores, como `validacion.py`, y los tiros a puerta
 de football-data.co.uk casados con el 99 % de ellos. Los parámetros se eligieron mirando
 solo las temporadas hasta 2020/21 y se juzgan en las de 2021/22 a 2025/26, que no se usaron
-para elegir nada. Skill del 1X2 frente a "equipo medio", el `app.py` de verdad, con la media de
+para elegir nada. Skill del 1X2 frente a "equipo medio", el `modelo.py` de verdad, con la media de
 liga del modelo 7 (K_LIGA 200) en la base de todos: por eso los modelos 5 y 6 salen unas décimas
 por debajo de lo que decía este archivo con la base de antes (K_LIGA 50):
 

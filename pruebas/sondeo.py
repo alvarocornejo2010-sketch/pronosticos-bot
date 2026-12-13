@@ -29,8 +29,6 @@ for ruta in ("/api/estado", "/api/registro", "/api/validacion"):
     assert st == 200 and len(cuerpo) > 50, (ruta, st)
 print("Worker: /api/estado, /api/registro y /api/validacion con ETag; 304 vacío si no cambió (también W/)")
 
-os.environ.setdefault("FOOTBALL_DATA_TOKEN", "sin_uso_en_esta_prueba")
-os.environ.setdefault("UPDATE_SECRET", "sondeo_dummy_secret")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import app  # noqa: E402
 
