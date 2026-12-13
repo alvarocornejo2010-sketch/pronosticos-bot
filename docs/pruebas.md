@@ -3,7 +3,8 @@
 Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
 
 - `.github/workflows/pruebas.yml`, en cada PR y cada push a `main`, dos checks:
-  - **Paridad Python / Worker**: `node --check` de `worker/*.js`, `public/app.js`, sus módulos de `public/js/`, `public/sw.js` y `public/imagen.js`,
+  - **Paridad Python / Worker**: `python pruebas/esquema.py` (el esquema de D1 de las
+    migraciones es el de `ESQUEMA` de `almacen.js`: tablas, columnas e índices), `node --check` de `worker/*.js`, `public/app.js`, sus módulos de `public/js/`, `public/sw.js` y `public/imagen.js`,
     `python test_paridad.py` ("todo igual": el filtro de las fuerzas con tiros y sin ellos, con la
     temporada de antes de la anterior y sin ella,
     `exp_exacto` y `log_exacto`, CSV de tiros inventados leídos y casados, la validación con
@@ -31,7 +32,7 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
     fechas de dos y cuatro cifras, alguno con el día de al lado, tiros en blanco y los 4 más
     recientes aún sin publicar; el Brasileirão no tiene), corre la pasada de Python (`datos.py` + `validacion.py`, servida por Flask, `app.py`) contra
     ella (`correr_flask.py`), arranca `wrangler dev --test-scheduled` con una D1
-    local y lanza el cron hasta que la web y la validación están listas
+    local (creada con las migraciones de `migrations/`, como producción) y lanza el cron hasta que la web y la validación están listas
     (`correr_cron.py`, que mide la CPU del Worker en cada pasada con el perfilador de
     su isolate, por el inspector de `wrangler dev`: `medir_cpu.py` y `cpu_isolate.mjs`;
     tope `MAX_MS`, 60 en local, ver "El ritmo lo marca la CPU" en `docs/cloudflare.md`). Exige 0 diferencias

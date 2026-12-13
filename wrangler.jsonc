@@ -32,7 +32,9 @@
     {
       "binding": "DB",
       "database_name": "pronosticos-bot",
-      "database_id": "ab0a2af0-6f18-4e8d-92f4-32326e651bff"
+      "database_id": "ab0a2af0-6f18-4e8d-92f4-32326e651bff",
+      // el esquema, versionado: lo aplica el despliegue (wrangler d1 migrations apply)
+      "migrations_dir": "migrations"
     }
   ],
   // El freno por IP (Rate Limiting de Workers, cuentas.js: frenado): como mucho 5

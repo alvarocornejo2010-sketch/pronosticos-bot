@@ -6,7 +6,15 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
 
 Workers Builds, conectado al repo de GitHub desde el panel (Workers & Pages →
 Create → Import a repository): **un push a `main` despliega solo**, con
-`npx wrangler deploy` (sin comando de build). El Worker del panel tiene que
+`npx wrangler d1 migrations apply pronosticos-bot --remote && npx wrangler deploy` (sin
+comando de build; antes de dic 2026, `npx wrangler deploy` a secas).
+- **Las migraciones primero** (ver "El esquema de D1, versionado" en `docs/cloudflare.md`):
+  si una falla, se deshace esa migración y no se sube el código, y la web sigue con el de
+  antes. Sin terminal (como en Workers Builds), wrangler no pregunta y hace una copia de la
+  base antes de aplicar.
+- **Dónde se cambia:** Workers & Pages → `pronosticos-bot` → Settings → Build →
+  "Deploy command". Si la build falla con un error de autenticación (código 10000), el token
+  de la build (en esa misma pantalla, "API token") necesita permiso de D1: Edit. El Worker del panel tiene que
 llamarse `pronosticos-bot`, como `name` en `wrangler.jsonc`, o el build falla.
 La base D1 va enlazada por su id en `wrangler.jsonc`; el cron, también ahí.
 
