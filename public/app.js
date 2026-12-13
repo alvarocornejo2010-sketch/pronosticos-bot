@@ -419,7 +419,7 @@ function htmlDetalle(p) {
   return '<div class="detalle">' + htmlCabeceraDetalle(p) + htmlVeredicto(p) + avisos + htmlPorra(p) + htmlInvitacionAvisos(p)
     + '<div class="det-rejilla' + (goles ? "" : " una") + '"><div class="det-col">' + resultado + '</div>'
     + (goles ? '<div class="det-col">' + goles + '</div>' : "") + '</div>'
-    + htmlComoSeCalculo(p, m) + '</div>';
+    + htmlPrevia(p) + htmlComoSeCalculo(p, m) + '</div>';
 }
 
 // El pronóstico en una frase, arriba del detalle, en "de cada 10" (se entiende
@@ -727,7 +727,8 @@ function bloquesDePartidos(partidos, ctx) {
     return {
       id: "p-" + p.id,
       huella: JSON.stringify(p) + "|" + JSON.stringify(ctx) + "|" + abierto + "|" + escudosRotos.size + "|" + versionFav
-        + "|" + versionAvisos + "|" + (abierto ? versionPorra : 0) + "|" + (porra.elegidos[p.id] || ""),
+        + "|" + versionAvisos + "|" + (abierto ? versionPorra : 0) + "|" + (porra.elegidos[p.id] || "")
+        + "|" + (abierto ? huellaPrevia(p.id) : ""),
       clase: "partido" + (p.pendiente ? " pendiente" : ""),
       conDia: !!ctx.conDia,
       html: htmlFila(p, ctx, abierto),
@@ -993,6 +994,68 @@ async function cargarEquipo(id) {
   render();
 }
 
+// ==========================================
+// PREVIA (en el detalle de cada partido)
+// El cara a cara (los últimos enfrentamientos de liga entre los dos, en cualquier
+// campo) y la forma del local en casa y de la visita fuera. Sale de /api/previa/123
+// (worker/previa.js, solo en Cloudflare), que se pide al abrir el detalle y como mucho
+// una vez cada 10 minutos por partido. Sin datos (la Champions con equipos de ligas
+// distintas, Render, un error o aún cargando), el bloque no sale.
+// ==========================================
+const previas = new Map();   // id → { doc, etag, pedida, cargando }
+
+async function cargarPrevia(id) {
+  const e = previas.get(id) || {};
+  previas.set(id, e);
+  e.cargando = true;
+  e.pedida = Date.now();
+  try {
+    const r = await pedirSiCambio("/api/previa/" + id, e.etag);
+    if (r.status !== 304) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      e.etag = r.headers.get("ETag");
+      e.doc = await r.json();
+    }
+  } catch (err) {
+    e.doc = null;   // sin previa: los bloques no salen, y se vuelve a pedir en 10 minutos
+    e.etag = null;
+  }
+  e.cargando = false;
+  render();
+}
+
+// Lo que cambia el detalle abierto al llegar la previa (bloquesDePartidos): su ETag.
+function huellaPrevia(id) {
+  const e = previas.get(id);
+  return e && e.doc ? e.etag || "sin-etag" : "";
+}
+
+function htmlPrevia(p) {
+  if (!datos || datos.plataforma !== "cloudflare") return "";
+  const e = previas.get(p.id);
+  if (!e || (!e.cargando && Date.now() - e.pedida > 10 * 60000)) cargarPrevia(p.id);
+  const d = e && e.doc && e.doc.estado === "listo" ? e.doc : null;
+  if (!d) return "";
+  const local = cortoDe(p, "local"), visita = cortoDe(p, "visita");
+  const fila = (k, forma, aria) => forma.length ? '<div class="eq-forma-fila"><span class="k">' + esc(k) + '</span>'
+    + htmlFormaEquipo(forma, aria) + '</div>' : "";
+  const forma = fila(local + " en casa", d.forma_local, "Últimos partidos de liga de " + local + " en casa, del más antiguo al más reciente")
+    + fila(visita + " fuera", d.forma_visita, "Últimos partidos de liga de " + visita + " fuera, del más antiguo al más reciente");
+  let cara = "";
+  if (d.cara_a_cara.length && d.resumen) {
+    const r = d.resumen;
+    const filas = d.cara_a_cara.map(x => {
+      const [l, v] = x.en_casa ? [local, visita] : [visita, local];
+      return '<li><span class="cc-fecha">' + esc(fechaCorta(x.fecha) + " " + x.fecha.slice(0, 4)) + '</span>'
+        + '<span class="cc-loc">' + esc(l) + '</span><b class="cc-marc">' + x.gl + "–" + x.gv + '</b>'
+        + '<span class="cc-vis">' + esc(v) + '</span></li>';
+    }).join("");
+    cara = htmlBloque("Cara a cara", '<p class="cc-resumen"><b>' + esc(local) + ':</b> ' + r.g + " G · " + r.e + " E · " + r.p + " P"
+      + ' <small>en los últimos ' + d.cara_a_cara.length + '</small></p><ol class="cc-lista">' + filas + '</ol>', "de liga");
+  }
+  return (forma ? htmlBloque("Forma en casa / fuera", forma, "últimos de liga") : "") + cara;
+}
+
 // El nombre de un equipo con un enlace a su página (si se sabe su id).
 function htmlEnlaceEquipo(id, html, clase) {
   return id ? '<a class="' + clase + '" href="#/equipo/' + Number(id) + '">' + html + '</a>'
@@ -1036,10 +1099,10 @@ function htmlProyeccion(d) {
 }
 
 // Sus últimos partidos de liga, del más viejo al más nuevo: G, E o P y el marcador.
-function htmlFormaEquipo(forma) {
+function htmlFormaEquipo(forma, aria) {
   if (!forma.length) return "";
   const que = { g: ["G", "Ganó"], e: ["E", "Empató"], p: ["P", "Perdió"] };
-  return '<ol class="eq-forma" aria-label="Sus últimos partidos de liga, del más antiguo al más reciente">' + forma.map(f => {
+  return '<ol class="eq-forma" aria-label="' + esc(aria || "Sus últimos partidos de liga, del más antiguo al más reciente") + '">' + forma.map(f => {
     const k = f.gf > f.gc ? "g" : f.gf === f.gc ? "e" : "p";
     const rival = f.rival_corto || f.rival || "su rival";
     const etiqueta = que[k][1] + " " + f.gf + "-" + f.gc + (f.local ? " en casa contra " : " fuera contra ") + rival;

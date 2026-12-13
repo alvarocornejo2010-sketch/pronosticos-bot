@@ -124,6 +124,7 @@ function revisar() {
 const navegador = await chromium.launch();
 let fallos = 0;
 const fallo = (txt) => { fallos++; console.log("  ✗ " + txt); };
+const previasVistas = [];   // si algún detalle abierto enseñó la forma y el cara a cara
 for (const [ancho, alto] of ANCHOS) {
   const ctx = await navegador.newContext({ viewport: { width: ancho, height: alto }, timezoneId: "America/Lima",
     serviceWorkers: "block", deviceScaleFactor: ancho < 500 ? 2 : 1, isMobile: ancho < 500, hasTouch: ancho < 500 });
@@ -188,6 +189,22 @@ for (const [ancho, alto] of ANCHOS) {
       if (r.cas.length !== 4 || r.cas[0] > r.ley[0] || r.cas[2] > r.ley[0] || r.cas[1] > r.ley[2] || r.cas[3] > r.ley[2]) {
         fallo(`${ancho}px: «Cómo gana» no trae sus cuatro casillas o pasa del 1X2 (${JSON.stringify(r)})`);
       }
+    }
+    if (extra === "abrir" || extra === "abrir-fav") {
+      // la previa: "Forma en casa / fuera" y "Cara a cara" salen si /api/previa trae datos, y no si no
+      const id = await p.locator('.fila[aria-expanded="true"]').first().getAttribute("data-id");
+      const d = await p.evaluate(async (i) => (await fetch("/api/previa/" + i)).json(), id);
+      const forma = d.forma_local.length + d.forma_visita.length, cara = d.cara_a_cara.length;
+      const titulos = () => p.evaluate(() => [...document.querySelectorAll(".detalle .det-bloque h2")].map((h) => h.firstChild.textContent.trim()));
+      if (forma) await p.locator(".detalle .eq-forma-fila").first().waitFor({ timeout: 15000 }).catch(() => {});
+      else await p.waitForTimeout(500);
+      const t = await titulos();
+      if (t.includes("Forma en casa / fuera") !== !!forma || t.includes("Cara a cara") !== !!cara
+        || (forma && (await p.locator(".detalle .eq-forma-fila .eq-forma li").count()) !== forma)
+        || (cara && (await p.locator(".detalle .cc-lista li").count()) !== cara)) {
+        fallo(`${ancho}px: la previa del partido ${id} no sale como sus datos (${JSON.stringify({ forma, cara, t })})`);
+      }
+      previasVistas.push(!!forma, !!cara);
     }
     if (extra === "abrir-fav" && !(await p.locator(".det-avisos [data-avisos=activar]").count())) {
       fallo(`${ancho}px: el detalle de un partido de Mis equipos no propone los avisos`);
@@ -433,6 +450,7 @@ for (const [ancho, alto] of ANCHOS) {
   await ctx.close();
 }
 await navegador.close();
+if (!previasVistas.includes(true)) fallo("ningún detalle abierto enseñó la previa (forma ni cara a cara)");
 console.log(`interfaz: ${VISTAS.length} vistas, el texto sin JavaScript de 4 páginas y la privacidad × ${ANCHOS.length} anchos,`
   + ` axe en ${AXE_EN.size + 10}: ${fallos ? fallos + " fallos" : "todo bien"}`);
 process.exit(fallos ? 1 : 0);

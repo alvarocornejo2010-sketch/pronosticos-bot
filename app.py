@@ -1788,6 +1788,14 @@ def api_equipo(id_equipo):
                     "nota": "La página de cada equipo funciona en la versión de Cloudflare."})
 
 
+@app.route("/api/previa/<int:id_partido>")
+def api_previa(id_partido):
+    """La previa de un partido (el cara a cara y la forma en casa / fuera) solo existe
+    en Cloudflare (worker/previa.js): sale de las listas de partidos que guarda D1."""
+    return jsonify({"estado": "no_disponible", "id": id_partido,
+                    "nota": "La previa de cada partido funciona en la versión de Cloudflare."})
+
+
 @app.route("/api/calendario", methods=["POST"])
 def api_calendario():
     """El calendario de Mis equipos (.ics) solo existe en Cloudflare
