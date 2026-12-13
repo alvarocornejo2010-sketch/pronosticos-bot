@@ -33,7 +33,8 @@ Corre en dos sitios con la misma lógica:
   (funcionando desde el 18 oct 2026). En Settings → Domains sale también
   `*-pronosticos-bot.alvarocornejo2010.workers.dev`: es el patrón de las URLs de
   Preview, no la web (ver "Cloudflare: cómo se despliega" en `docs/despliegue.md`).
-- Ficheros clave: `modelo.py`, `datos.py`, `app.py`, `public/index.html`, `public/app.js`,
+- Ficheros clave: `modelo.py`, `datos.py`, `app.py`, `public/index.html`, `public/app.js` y `public/js/`,
+  `public/estilos.css`,
   `validacion.py`, `worker/`, `wrangler.jsonc`, `test_paridad.py`, `pruebas/`,
   `.github/workflows/`, `afinar_liga.py`, `afinar_champions.py`, `diagnostico.py`
 - **El repo es público**: todo lo que se sube (y su historial) lo ve cualquiera.
@@ -74,8 +75,10 @@ Cada una, con el archivo donde está el detalle.
 - **El repo es público:** todo lo que se sube, y su historial, lo ve cualquiera. Los
   secretos (`FOOTBALL_DATA_TOKEN`, `UPDATE_SECRET`, `TURNSTILE_SECRET`) viven en los
   paneles de Cloudflare y Render, nunca en el repo (`docs/seguridad.md`).
-- **Nada de JavaScript en `index.html`** (ni `<script>` en línea ni `onclick=`): la CSP
-  (`script-src 'self'`) lo bloquearía y la web se quedaría en blanco. Para cargar algo de
+- **Nada de JavaScript ni `<style>` en `index.html`** (ni `<script>` en línea, ni `onclick=`,
+  ni estilos en línea salvo atributos `style`): la CSP (`script-src 'self'`,
+  `style-src-elem 'self'`) lo bloquearía y la web se quedaría en blanco o sin estilos. El JS va
+  en módulos ES de `public/js/` (entrada: `public/app.js`) y el CSS en `public/estilos.css`. Para cargar algo de
   otro dominio, añadirlo a la CSP en los dos sitios: `app.py` y `public/_headers`
   (`docs/interfaz.md`, `docs/seguridad.md`).
 - **Todo lo que llega de la API pasa por `esc()`** antes del DOM, y las consultas a D1 van
@@ -112,7 +115,8 @@ esa parte (no se cargan solos):
 - `docs/arquitectura.md`: los tres archivos de Python (`modelo.py`, `datos.py`, `app.py`),
   la pasada por presupuesto, lo que se quitó de Render y la lista de endpoints. Al añadir o
   cambiar una ruta, o al tocar el lado de Python.
-- `docs/interfaz.md`: la web (`public/index.html` y `app.js`): sondeo con ETag, huellas,
+- `docs/interfaz.md`: la web (`public/index.html`, `estilos.css`, `app.js` y sus módulos de
+  `public/js/`): los módulos y el estado compartido `G`, sondeo con ETag, huellas,
   tableros, tabla, detalle de un partido, redondeos, rutas por hash, tipografía y colores.
   Antes de tocar la interfaz.
 - `docs/cloudflare.md`: el Worker: ficheros, límites de CPU, tablas de D1, pasadas

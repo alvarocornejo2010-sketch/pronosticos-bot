@@ -5,9 +5,9 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
 **La interfaz no usa Jinja2.** `public/index.html` (antes `templates/`) no tiene
 ni una etiqueta `{{ }}`: Flask la sirve como plantilla (`template_folder=
 "public"`) y Cloudflare como archivo estático, con sus cabeceras en
-`public/_headers`. Es un shell estático con el CSS en línea y el JS en
-`public/app.js` (Flask lo sirve en `/app.js`; la imagen para historias va aparte,
-en `public/imagen.js`, que se carga con `import()` solo al pulsar "Imagen"), que se pinta entero en
+`public/_headers`. Es un shell estático con el CSS en `public/estilos.css` y el JS en
+módulos ES nativos (ver "Los módulos de la web" más abajo; la imagen para historias va
+aparte, en `public/imagen.js`, que se carga con `import()` solo al pulsar "Imagen"), que se pinta entero en
 el cliente sondeando `/api/estado` (cada 15 s mientras hay cálculo en curso, cada
 minuto el resto del tiempo y nada con la pestaña oculta: al volver a ella pide en
 el acto). El sondeo lleva el ETag de la vez anterior y, si nada cambió, el servidor
@@ -20,7 +20,7 @@ dependencias de JS; de
 fuera solo llegan las fuentes Saira y Figtree (Google Fonts, con fallback del
 sistema), los escudos (URLs de football-data.org) y, al crear una cuenta,
 Cloudflare Turnstile (ver "Cuentas" en `docs/cuentas.md`). Al tocar la web se trabaja
-sobre las funciones `pintar*` y `html*` de `app.js`, no sobre bucles de
+sobre las funciones `pintar*` y `html*` de los módulos de `public/js/`, no sobre bucles de
 plantilla. **Nada de JavaScript en `index.html`** (ni `<script>` en línea ni
 `onclick=`): la CSP (`script-src 'self'`) lo bloquearía y la web se quedaría en
 blanco. Para cargar algo de otro dominio hay que añadirlo a la CSP en los dos
@@ -30,6 +30,33 @@ zona guarda una "huella" de lo último que pintó y solo toca el DOM si cambió
 (`pintarBloques` lo hace bloque a bloque en la lista central): sin eso la tabla
 parpadearía y perdería el scroll en cada sondeo. Los nombres de equipo vienen de
 football-data.org, así que todo lo que entra pasa por `esc()`.
+
+**Los módulos de la web** (dic 2026; antes, un `app.js` de 3.500 líneas y 1.140 de CSS en
+`index.html`). Sin build, sin bundler y sin dependencias: módulos ES nativos.
+- `public/app.js` es el único punto de entrada (`<script type="module" src="/app.js">` en
+  `index.html`): el sondeo y el arranque. Importa los demás de `public/js/`, uno por cada
+  sección del `app.js` de antes: `errores.js` (el primero), `dom.js` (`$` y los elementos fijos
+  de la página; sin imports, porque otros los usan al cargarse), `base.js` (favoritos, enlaces,
+  ligas, la rampa y **`G`**), `iconos.js`, `utilidades.js`, `probabilidades.js`, `fila.js`,
+  `rutas.js`, `tabla.js`, `equipo.js`, `previa.js`, `resultados.js`, `porra.js`, `centro.js`,
+  `ligas.js`, `panorama.js`, `barra.js`, `render.js`, `interaccion.js`, `visitas.js`,
+  `instalar.js`, `cuenta.js`, `avisos.js` y `calendario.js`.
+- **`G`** (en `base.js`) es el estado que se cambia desde más de un módulo (`G.datos`,
+  `G.orden`, `G.busqueda`, `G.porra`...): un módulo no puede reasignar una variable que
+  importa. Lo que solo cambia su módulo se queda como `let` en él.
+- Lo que el `app.js` de antes hacía al cargarse (escuchas, la entrada de las visitas, el
+  service worker) va en un `iniciar*()` de su módulo, que `app.js` llama en el orden de
+  siempre: con módulos, el orden de carga depende de quién importa a quién.
+- **Ojo con lo que se usa al cargar un módulo** (fuera de funciones): si es un `const` de otro
+  módulo que aún no se ha cargado por una importación circular, la web se queda en blanco
+  ("Cannot access ... before initialization"). Por eso `$` y los elementos de la página viven
+  en `dom.js` y los iconos en `iconos.js`, sin imports.
+- Las pruebas llegan al estado con `window.__web` (`{ G, render }`), que pone `app.js`.
+- Partido en dic 2026 con un script que movió cada sentencia tal cual (comprobado: todas las
+  del `app.js` de antes están en algún módulo) y con capturas de 20 vistas en escritorio y en
+  móvil, iguales antes y después. Un módulo nuevo va en `public/js/` (Flask los sirve todos,
+  `ARCHIVOS_JS`) y en `ARCHIVOS_WEB` de `worker/visitas.js` (`pruebas/paginas.mjs` lo
+  comprueba).
 
 **Interfaz: marcador de estadio de noche (oct 2026).** Grande y legible, sin
 márgenes vacíos. La banda de arriba es el marcador; debajo, tableros redondeados:

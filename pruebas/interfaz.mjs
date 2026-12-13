@@ -172,9 +172,9 @@ for (const [ancho, alto] of ANCHOS) {
     await p.evaluate(() => document.fonts.ready);
     if (extra === "claros" || extra === "renidos") {
       const b = p.locator(`[data-orden="${extra}"]:visible`).first();
-      if (await b.count()) await b.click(); else await p.evaluate((o) => { orden = o; render(); }, extra);
+      if (await b.count()) await b.click(); else await p.evaluate((o) => { __web.G.orden = o; __web.render(); }, extra);
     }
-    if (extra === "buscar") await p.evaluate(() => { busqueda = "a"; render(); });
+    if (extra === "buscar") await p.evaluate(() => { __web.G.busqueda = "a"; __web.render(); });
     if (extra === "abrir" || extra === "abrir-fav") await p.locator(".partido:not(.pendiente) .fila").first().click();
     if (extra === "abrir" && !(await p.locator('.det-eq a.n[href^="#/equipo/"]').count())) {
       fallo(`${ancho}px: los nombres del detalle no enlazan con la página de su equipo`);
@@ -269,8 +269,8 @@ for (const [ancho, alto] of ANCHOS) {
   await p.goto("about:blank");
   await p.goto(W + "/#/semana");
   await p.waitForSelector(".fila", { timeout: 15000 });
-  await p.waitForFunction(() => registro && (registro.versiones || []).length === 3, null, { timeout: 15000 });
-  await p.evaluate(() => { fuenteFiab = "registro"; render(); });
+  await p.waitForFunction(() => __web.G.registro && (__web.G.registro.versiones || []).length === 3, null, { timeout: 15000 });
+  await p.evaluate(() => { __web.G.fuenteFiab = "registro"; __web.render(); });
   const lig = p.locator('.pestanas button[data-p="ligas"]');
   if (await lig.isVisible()) await lig.click();
   await p.evaluate(() => document.fonts.ready);

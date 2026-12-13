@@ -39,7 +39,7 @@ st, cab, pag = pedir(f"/partido/{p['id']}")
 assert st == 200 and cab["Content-Type"].startswith("text/html"), (st, cab["Content-Type"])
 assert cab.get("X-Robots-Tag") is None, cab.get("X-Robots-Tag")
 assert "script-src 'self'" in cab["Content-Security-Policy"], cab["Content-Security-Policy"]
-assert pag.count("<!-- og -->") == 1 and '<script src="/app.js"></script>' in pag
+assert pag.count("<!-- og -->") == 1 and '<script type="module" src="/app.js"></script>' in pag
 assert og(pag, "title") == f"{local} – {visita}", og(pag, "title")
 l, x, v = enteros([p["prob_local"], p["prob_empate"], p["prob_visita"]])
 assert f"{local} {l} % · empate {x} % · {visita} {v} %." in og(pag, "description"), og(pag, "description")

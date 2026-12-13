@@ -8,6 +8,9 @@ La usan las pruebas (pruebas/e2e.sh) y quien quiera ver la web en local con
 `python app.py`. No arranca hilos ni pide nada a la API al importarla.
 """
 
+import os
+import re
+
 from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 
 from datos import ahora, leer_estado, ligas_publicas
@@ -18,13 +21,18 @@ app = Flask(__name__, template_folder="public")
 
 
 # Lo que la web puede cargar (Content-Security-Policy). El JavaScript va en
-# public/app.js y no en línea, así que basta script-src 'self': si un nombre de
-# equipo con <script> o un onerror= se colara por un fallo de escapado, el
-# navegador no lo ejecutaría. De fuera, solo Cloudflare Turnstile (al crear una
-# cuenta, que en Render no sale). Las mismas cabeceras van en public/_headers para
+# public/app.js y sus módulos de public/js/, nunca en línea, así que basta script-src
+# 'self': si un nombre de equipo con <script> o un onerror= se colara por un fallo de
+# escapado, el navegador no lo ejecutaría. Los estilos, en public/estilos.css: un
+# <style> o un <link> colado tampoco se aplica (style-src-elem sin 'unsafe-inline');
+# los atributos style="..." que pinta la web (anchos, tonos de la rampa) sí
+# (style-src-attr). Un navegador que no conoce esas dos (Safari de antes de la 15.4) usa
+# style-src, con 'unsafe-inline' como antes. De fuera, solo Cloudflare Turnstile (al
+# crear una cuenta, que en Render no sale). Las mismas cabeceras van en public/_headers para
 # Cloudflare (test_paridad.py comprueba que coinciden).
 CSP_WEB = ("default-src 'none'; script-src 'self' https://challenges.cloudflare.com; "
            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+           "style-src-elem 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; "
            "font-src https://fonts.gstatic.com; "
            "img-src 'self' data: https://crests.football-data.org; "
            "connect-src 'self'; manifest-src 'self'; worker-src 'self'; "
@@ -78,13 +86,27 @@ def app_js():
     return send_from_directory(app.template_folder, "app.js", mimetype="text/javascript")
 
 
-# Los demás archivos de public/ que pide la web: instalarla como app (manifiesto,
-# service worker e iconos) y la imagen para compartir. Lista cerrada: nada más de
+# Los módulos de la web (public/js/*.js, los importa app.js): los de la carpeta y nada más.
+ARCHIVOS_JS = {n for n in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "public", "js"))
+               if re.fullmatch(r"[a-z]+\.js", n)}
+
+
+@app.route("/js/<nombre>")
+def modulo_web(nombre):
+    if nombre not in ARCHIVOS_JS:
+        abort(404)
+    return send_from_directory(os.path.join(app.template_folder, "js"), nombre, mimetype="text/javascript")
+
+
+# Los demás archivos de public/ que pide la web: sus estilos, instalarla como app
+# (manifiesto, service worker e iconos) y la imagen para compartir. Lista cerrada: nada más de
 # public/ se sirve por esta ruta.
 ARCHIVOS_WEB = {
     "manifest.webmanifest": "application/manifest+json",
     "sw.js": "text/javascript",
     "imagen.js": "text/javascript",
+    "estilos.css": "text/css",
+    "privacidad.css": "text/css",
     "icono-192.png": "image/png",
     "icono-512.png": "image/png",
     "icono-maskable-512.png": "image/png",

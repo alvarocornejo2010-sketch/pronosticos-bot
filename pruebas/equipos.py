@@ -105,7 +105,7 @@ assert max(ms) <= MAX_MS, ms
 st, cab, pag = pedir(f"/equipo/{eid}")
 corto = d["corto"] or nombre
 assert st == 200 and cab["Content-Type"].startswith("text/html") and cab.get("X-Robots-Tag") is None, st
-assert "script-src 'self'" in cab["Content-Security-Policy"] and '<script src="/app.js"></script>' in pag
+assert "script-src 'self'" in cab["Content-Security-Policy"] and '<script type="module" src="/app.js"></script>' in pag
 assert og(pag, "title") == f"{corto}: próximos partidos y pronóstico", og(pag, "title")
 desc = og(pag, "description")
 assert desc.startswith(f"{tabla['nombre']}: {d['tabla']['pos']}.º con {d['tabla']['pts']} puntos. Próximo partido: "), desc
@@ -149,7 +149,7 @@ assert og(pag, "title") == "Pronósticos de La Liga" and f'<link rel="canonical"
 assert [(x["name"], x["item"]) for x in ld(pag)["@graph"][0]["itemListElement"]] == [
     ("Pronósticos", W + "/"), ("La Liga", f"{W}/liga/PD")]
 assert "<title>Pronósticos de La Liga: probabilidades de cada partido</title>" in pag
-assert 'id="titulo-vista">Pronósticos de La Liga</h1>' in pag and '<script src="/app.js"></script>' in pag
+assert 'id="titulo-vista">Pronósticos de La Liga</h1>' in pag and '<script type="module" src="/app.js"></script>' in pag
 texto = pag[pag.index('id="vista"'):pag.index("</main>")]
 ahora = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 suyos = [x for x in partidos if x["liga_codigo"] == "PD" and x["utcDate"] > ahora]

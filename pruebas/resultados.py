@@ -136,7 +136,7 @@ e = html.escape
 d = json.loads(pedir("/api/resultados")[2])
 st, cab, pag = pedir("/resultados")
 assert st == 200 and cab["Content-Type"].startswith("text/html") and cab.get("X-Robots-Tag") is None, st
-assert "script-src 'self'" in cab["Content-Security-Policy"] and '<script src="/app.js"></script>' in pag
+assert "script-src 'self'" in cab["Content-Security-Policy"] and '<script type="module" src="/app.js"></script>' in pag
 assert og(pag, "title") == "Resultados: lo que dijo la web y lo que pasó" and f'<link rel="canonical" href="{W}/resultados">' in pag
 t = d["resumen"]["total"]
 desc = og(pag, "description")

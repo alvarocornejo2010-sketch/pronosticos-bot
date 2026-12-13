@@ -1,0 +1,52 @@
+/* La política de privacidad (privacidad.html): sus estilos, fuera de la página para que la CSP no tenga que dejar
+   <style> en línea (style-src-elem sin 'unsafe-inline'). */
+  :root {
+    --fondo: #070d0a;
+    --banda: #0b130f;
+    --panel: #111a15;
+    --linea: #1f2b25;
+    --tinta: #f4f7f5;
+    --tinta-2: #b8c5bd;
+    --tinta-3: #87968c;
+    --f-disp: "Saira", "Archivo Narrow", "Arial Narrow", system-ui, sans-serif;
+    --f-txt: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fondo); color: var(--tinta-2);
+    font-family: var(--f-txt); font-size: 1rem; line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+  }
+  .cab {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px max(16px, env(safe-area-inset-left)); padding-top: calc(14px + env(safe-area-inset-top));
+    background: var(--banda); border-bottom: 1px solid var(--linea);
+  }
+  .marca { display: flex; align-items: center; gap: 10px; color: var(--tinta); text-decoration: none;
+           font-family: var(--f-disp); font-stretch: 88%; font-weight: 800; font-size: 1.25rem; }
+  .marca:hover { text-decoration: underline; text-underline-offset: 3px; }
+  main { max-width: 44rem; margin: 0 auto; padding: 28px 16px 64px; }
+  h1, h2 { font-family: var(--f-disp); font-stretch: 88%; color: var(--tinta); line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: 2rem; font-weight: 800; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; font-weight: 700; margin: 36px 0 8px; }
+  .fecha { margin: 0 0 24px; color: var(--tinta-3); font-size: 0.875rem; }
+  p, li { max-width: 65ch; }
+  p { margin: 0 0 12px; }
+  ul { margin: 0 0 12px; padding-left: 1.2em; }
+  li { margin-bottom: 6px; }
+  li::marker { color: var(--tinta-3); }
+  strong { color: var(--tinta); font-weight: 650; }
+  code { font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; font-size: 0.875em; color: var(--tinta);
+         overflow-wrap: anywhere; }
+  a { color: var(--tinta); text-underline-offset: 2px; }
+  .resumen { margin: 0 0 8px; padding: 16px 20px; border: 1px solid var(--linea); border-radius: 14px; background: var(--panel); }
+  .resumen h2 { margin-top: 0; font-size: 1.0625rem; }
+  .resumen ul { margin: 0; }
+  .tabla { overflow-x: auto; margin: 0 0 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--linea); }
+  th { color: var(--tinta); font-weight: 650; }
+  td:last-child, th:last-child { padding-right: 0; }
+  .pie { max-width: none; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linea); color: var(--tinta-3);
+         font-size: 0.875rem; }

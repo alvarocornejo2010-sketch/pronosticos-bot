@@ -64,8 +64,15 @@ assert "<title>Pronósticos de fútbol: 1 X 2 y goles</title>" in portada
 # y qué web es, en datos estructurados (un bloque de datos, no un guion: no hay más <script> que app.js)
 sitio = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', portada, re.S).group(1))
 assert sitio["@type"] == "WebSite" and sitio["name"] == "Pronósticos" and sitio["url"].endswith(".workers.dev/"), sitio
-assert len(re.findall(r"<script\b", portada)) == 2 and '<script src="/app.js"></script>' in portada
+assert len(re.findall(r"<script\b", portada)) == 2 and '<script type="module" src="/app.js"></script>' in portada
 assert set(re.findall(r'<li><a href="/liga/([A-Z0-9]+)">', portada)) == CODIGOS
+# los estilos y los módulos de la web, servidos como archivos de la propia web
+assert "<style" not in portada and '<link rel="stylesheet" href="/estilos.css">' in portada
+cab_css, css = pedir("/estilos.css")
+assert cab_css["Content-Type"].startswith("text/css") and len(css) > 20000, cab_css
+for m in re.findall(r'from "\./js/([a-z]+)\.js"', pedir("/app.js")[1].decode()):
+    cab_js, js = pedir(f"/js/{m}.js")
+    assert cab_js["Content-Type"].startswith(("text/javascript", "application/javascript")) and js, (m, cab_js)
 print("portada: un enlace a la página de cada liga, para quien no ejecuta JavaScript")
 
 cab, pag = pedir("/privacidad")
@@ -73,6 +80,11 @@ pag = pag.decode()
 assert cab["Content-Type"].startswith("text/html") and "script-src 'self'" in cab["Content-Security-Policy"], cab
 assert "<script" not in pag and "Ley N.º 29733" in pag and "<h1>Privacidad</h1>" in pag
 assert '<link rel="canonical" href="https://pronosticos-bot.alvarocornejo2010.workers.dev/privacidad">' in pag
-assert '<a href="/privacidad">' in pedir("/app.js")[1].decode()   # la web la enlaza
+assert '<a href="/privacidad">' in pedir("/js/barra.js")[1].decode()   # la web la enlaza (la barra de estado)
+# los estilos, fuera de la página: la CSP no deja <style> en línea (style-src-elem)
+assert "<style" not in pag and '<link rel="stylesheet" href="/privacidad.css">' in pag
+assert "style-src-elem 'self' https://fonts.googleapis.com;" in cab["Content-Security-Policy"], cab
+cab_css, css = pedir("/privacidad.css")
+assert cab_css["Content-Type"].startswith("text/css") and b"{" in css, cab_css
 print("privacidad: /privacidad, con la CSP de la web y sin JavaScript; la web la enlaza")
 print("descubrir: OK")

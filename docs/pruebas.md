@@ -3,7 +3,7 @@
 Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
 
 - `.github/workflows/pruebas.yml`, en cada PR y cada push a `main`, dos checks:
-  - **Paridad Python / Worker**: `node --check` de `worker/*.js`, `public/app.js`, `public/sw.js` y `public/imagen.js`,
+  - **Paridad Python / Worker**: `node --check` de `worker/*.js`, `public/app.js`, sus módulos de `public/js/`, `public/sw.js` y `public/imagen.js`,
     `python test_paridad.py` ("todo igual": el filtro de las fuerzas con tiros y sin ellos, con la
     temporada de antes de la anterior y sin ella,
     `exp_exacto` y `log_exacto`, CSV de tiros inventados leídos y casados, la validación con
@@ -11,7 +11,8 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
     la validación del Worker se rehace en vez de alimentarse), también la de la Champions, de una
     vez y por tramos), `node pruebas/semana.mjs` (el resumen
     de la semana del registro, sus cuentas por versión del modelo, también rehechas por
-    partes, y los textos de la tarjeta para compartir), `node pruebas/paginas.mjs` (el texto
+    partes, y los textos de la tarjeta para compartir), `node pruebas/paginas.mjs` (que los archivos de JavaScript de la web son los que acepta el panel de
+    visitas y que `index.html` carga `app.js` como módulo, sin `<style>`; el texto
     ya escrito de un partido, un equipo y una liga, con los enteros de la web, escapado y con sus
     enlaces; lo sumado de una semana de resultados y su texto; las marcas de `index.html`, una de
     cada; y qué se manda a IndexNow, todo la primera vez y luego solo lo nuevo, sin perder nada
@@ -45,9 +46,10 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
     ya escrito con los enteros de la web y los enlaces a sus equipos y a su liga
     (`compartir.py`). Que la web es instalable (manifiesto, iconos, service worker,
     CSP), que `robots.txt` y `sitemap.xml` (con las ligas) traen lo que deben y que la portada
-    enlaza con la página de cada liga sin JavaScript (`descubrir.py`). Y
+    enlaza con la página de cada liga sin JavaScript, sin `<style>` en línea y con `estilos.css` y
+    cada módulo de `app.js` servidos (`descubrir.py`). Y
     que las visitas se cuentan bien, que lo inventado no entra y que el tope corta
-    (`visitas.py`, con `MAX_VISITAS_DIA=60`). Que el cron baja en sus minutos libres
+    (`visitas.py`, con `MAX_VISITAS_DIA=60`; también los errores con su archivo, de una lista cerrada). Que el cron baja en sus minutos libres
     la tabla de cada liga y lo que le falta, sin pasarse de CPU, que los goles
     esperados de lo que falta son los de los partidos de la semana entre esos
     equipos, que una tabla que falla no se pide cada minuto y que Flask responde

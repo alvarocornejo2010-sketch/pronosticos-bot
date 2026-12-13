@@ -19,8 +19,9 @@
 //   {t: "imagen", id: 123}           sacó la imagen de un partido para historias
 //   {t: "favorito"}                  marcó un equipo con la estrella
 //   {t: "instalada"}                 instaló la web como app
-//   {t: "error", k: "TypeError", l: 1234}   un error de JavaScript en app.js: el
-//                                    tipo y la línea, nada del mensaje (puede llevar
+//   {t: "error", k: "TypeError", a: "fila", l: 123}   un error de JavaScript de la web: el
+//                                    tipo, el archivo (app o uno de public/js/, sin .js) y
+//                                    la línea, nada del mensaje (puede llevar
 //                                    datos de la página). Para saber si la web falla
 //                                    en algún aparato. Como mucho 3 por petición.
 // "nuevo", "vuelve" y "repite" los decide el navegador, que guarda solo el día de
@@ -54,6 +55,10 @@ const CODIGOS = new Set(Object.values(COMPETICIONES));
 const ERRORES = new Set(["Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError", "URIError",
   "EvalError", "AggregateError", "Promesa"]);
 const MAX_ERRORES = 3;
+// Los archivos de la web (public/app.js y public/js/*.js, sin .js): pruebas/paginas.mjs
+// comprueba que la lista es la de la carpeta. Un error de antes de los módulos llega sin
+// archivo y se cuenta como antes (tipo:línea).
+export const ARCHIVOS_WEB = new Set(["app", "avisos", "barra", "base", "calendario", "centro", "cuenta", "equipo", "errores", "fila", "iconos", "instalar", "interaccion", "ligas", "panorama", "porra", "previa", "probabilidades", "render", "resultados", "rutas", "tabla", "utilidades", "visitas"]);
 
 // De dónde llega la gente, por el dominio de la página anterior. WhatsApp y las
 // demás apps de mensajería casi nunca lo dicen: lo que llega de ahí cuenta como
@@ -118,9 +123,9 @@ export function contadores(eventos, propio, hora) {
     } else if (e.t === "pestana" && PESTANAS.has(e.p)) {
       sumar("pestana", e.p);
     } else if (e.t === "error" && errores < MAX_ERRORES && ERRORES.has(e.k)
-      && Number.isSafeInteger(e.l) && e.l >= 0 && e.l <= 99999) {
+      && Number.isSafeInteger(e.l) && e.l >= 0 && e.l <= 99999 && (e.a === undefined || ARCHIVOS_WEB.has(e.a))) {
       errores++;
-      sumar("error", e.k + ":" + e.l);
+      sumar("error", e.k + ":" + (e.a ? e.a + ":" : "") + e.l);
     }
   }
   return [...sumas.values()];
@@ -381,7 +386,7 @@ ${lista("Tablas que más se abren", r.desglose.tabla, NOMBRE_LIGA)}
 <section class="tablero"><h2>Partidos más abiertos</h2>${partidos}</section>
 <section class="tablero"><h2>Equipos que más se abren <small>${miles(s.equipos)} veces esta semana</small></h2>${equipos}</section>
 ${lista("Pestañas en el móvil", r.desglose.pestana, NOMBRES.pestana, ["partidos", "panorama", "ligas"])}
-${lista("Errores del navegador (tipo:línea de app.js)", r.desglose.error, null)}
+${lista("Errores del navegador (tipo:archivo:línea)", r.desglose.error, null)}
 <section class="tablero"><h2>Búsquedas</h2><p class="grande">${miles(s.busquedas)}</p>
 <p class="vacia">veces que alguien buscó un equipo esta semana</p></section>
 <section class="tablero"><h2>Compartir, favoritos y app</h2><div class="pares">
