@@ -35,8 +35,10 @@ el Worker, sin JavaScript, con su propia CSP y `noindex`.
   peticiones de las 100.000 diarias del plan gratis. El registro en vivo (cada
   15 min) tampoco se pide con la pestaña oculta. Con la pestaña a la vista, una
   petición por minuto (ver "Arquitectura" en `docs/interfaz.md`).
-- **Errores del navegador** (`error`, clave `tipo:línea`): `app.js` apunta desde
-  su primera línea los errores de JavaScript de sí misma (no los de una extensión)
+- **Errores del navegador** (`error`, clave `tipo:archivo:línea`; dic 2026, con los módulos:
+  antes `tipo:línea` de `app.js`): `js/errores.js`, el primer módulo que se carga, apunta los
+  errores de JavaScript de la web (`app.js` o uno de `js/`, de la lista cerrada `ARCHIVOS_WEB`
+  de `worker/visitas.js`; no los de una extensión)
   y las promesas rechazadas sin atrapar (`Promesa:0`), solo el tipo (de una lista
   cerrada; lo demás cuenta como `Error`) y la línea, nada del mensaje, que puede
   llevar datos de la página. Como mucho 3 por visita y 3 por aviso. En el panel,

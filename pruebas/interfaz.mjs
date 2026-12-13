@@ -172,9 +172,9 @@ for (const [ancho, alto] of ANCHOS) {
     await p.evaluate(() => document.fonts.ready);
     if (extra === "claros" || extra === "renidos") {
       const b = p.locator(`[data-orden="${extra}"]:visible`).first();
-      if (await b.count()) await b.click(); else await p.evaluate((o) => { orden = o; render(); }, extra);
+      if (await b.count()) await b.click(); else await p.evaluate((o) => { __web.G.orden = o; __web.render(); }, extra);
     }
-    if (extra === "buscar") await p.evaluate(() => { busqueda = "a"; render(); });
+    if (extra === "buscar") await p.evaluate(() => { __web.G.busqueda = "a"; __web.render(); });
     if (extra === "abrir" || extra === "abrir-fav") await p.locator(".partido:not(.pendiente) .fila").first().click();
     if (extra === "abrir" && !(await p.locator('.det-eq a.n[href^="#/equipo/"]').count())) {
       fallo(`${ancho}px: los nombres del detalle no enlazan con la página de su equipo`);
@@ -269,8 +269,8 @@ for (const [ancho, alto] of ANCHOS) {
   await p.goto("about:blank");
   await p.goto(W + "/#/semana");
   await p.waitForSelector(".fila", { timeout: 15000 });
-  await p.waitForFunction(() => registro && (registro.versiones || []).length === 3, null, { timeout: 15000 });
-  await p.evaluate(() => { fuenteFiab = "registro"; render(); });
+  await p.waitForFunction(() => __web.G.registro && (__web.G.registro.versiones || []).length === 3, null, { timeout: 15000 });
+  await p.evaluate(() => { __web.G.fuenteFiab = "registro"; __web.render(); });
   const lig = p.locator('.pestanas button[data-p="ligas"]');
   if (await lig.isVisible()) await lig.click();
   await p.evaluate(() => document.fonts.ready);
@@ -295,8 +295,8 @@ for (const [ancho, alto] of ANCHOS) {
       caja.className = "casillas";
       caja.id = "prueba-tramos";
       caja.innerHTML = [5, 25, 35, 45, 55, 65, 75, 85].map((x) => '<span class="cas" role="group" aria-label="Prueba ' + x
-        + '" style="' + estiloTramo(x) + '"><small>1X</small><b>' + x + '</b><span class="que">Local o empate</span><span>'
-        + htmlCuota(x) + '</span></span>').join("");
+        + '" style="' + __web.estiloTramo(x) + '"><small>1X</small><b>' + x + '</b><span class="que">Local o empate</span><span>'
+        + __web.htmlCuota(x) + '</span></span>').join("");
       document.querySelector(".m-fiab").prepend(caja);
       const r = (await axe.run("#prueba-tramos", { runOnly: ["color-contrast"], resultTypes: ["violations"] })).violations
         .flatMap((x) => x.nodes.map((n) => n.target.join(" ") + ": " + (n.any[0] || {}).message));
@@ -340,7 +340,7 @@ for (const [ancho, alto] of ANCHOS) {
     await p.evaluate(() => localStorage.setItem("pronosticos.sesion", "1"));   // como si este navegador hubiera entrado
     await p.reload();
     await p.waitForSelector(".fila", { timeout: 15000 });
-    await p.waitForFunction(() => cuenta && porra.resumen, null, { timeout: 15000 });
+    await p.waitForFunction(() => __web.cuenta && __web.G.porra.resumen, null, { timeout: 15000 });
     await p.locator(".partido:not(.pendiente) .fila").first().click();
     await p.locator('.det-porra [data-signo="X"]').click();
     await p.waitForFunction(() => document.querySelector('.det-porra [data-signo="X"][aria-pressed="true"]'), null, { timeout: 5000 });

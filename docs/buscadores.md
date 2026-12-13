@@ -17,7 +17,7 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
   instala desde Compartir → "Añadir a pantalla de inicio". La CSP lleva
   `manifest-src 'self'` y `worker-src 'self'` en los dos sitios. En Flask, los
   archivos de `public/` que no son la página van por una lista cerrada
-  (`ARCHIVOS_WEB`), y `sw.js` lleva la CSP de la web (su `connect-src 'self'` es
+  (`ARCHIVOS_WEB`; los módulos de `public/js/`, `ARCHIVOS_JS`), y `sw.js` lleva la CSP de la web (su `connect-src 'self'` es
   lo que le deja pedir la página).
 - **Buscadores:** el Worker sirve
   `/robots.txt` (sí a la web, los partidos y los datos que pinta: Google pinta la

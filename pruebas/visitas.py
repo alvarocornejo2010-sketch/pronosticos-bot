@@ -63,10 +63,13 @@ mandar([{"t": "partido", "id": uno["id"]}, {"t": "partido", "id": uno["id"]}, {"
 # en otra petición: cada una lleva como mucho 30 avisos
 mandar([{"t": "equipo", "id": de_liga["local_id"]}, {"t": "equipo", "id": de_liga["local_id"]}, {"t": "equipo", "id": 999999999},
         {"t": "compartir_equipo", "id": de_liga["local_id"]}, {"t": "compartir_equipo", "id": 999999999},
-        {"t": "equipo", "id": "86"}])
+        {"t": "equipo", "id": "86"},
+        # los errores de los módulos de la web llevan su archivo, de una lista cerrada
+        {"t": "error", "k": "TypeError", "a": "fila", "l": 40}, {"t": "error", "k": "TypeError", "a": "../x", "l": 40},
+        {"t": "error", "k": "ReferenceError", "a": "app", "l": 7}])
 r = resumen()
 s, d = r["semana"], r["desglose"]
-assert d["error"] == {"TypeError:812": 2, "Promesa:0": 1}, d["error"]   # lista cerrada, y 3 por petición
+assert d["error"] == {"TypeError:812": 2, "Promesa:0": 1, "TypeError:fila:40": 1, "ReferenceError:app:7": 1}, d["error"]   # listas cerradas, y 3 por petición
 assert d["tabla"] == {"PD": 1}, d["tabla"]
 assert s["partidos"] == 2 and s["busquedas"] == 1, s
 assert d["liga"] == {"PD": 1} and d["pestana"] == {"panorama": 1}, d

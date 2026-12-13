@@ -5,7 +5,7 @@
 // primera vez y luego solo lo nuevo, sin perder nada si la petición falla.
 // Uso: node pruebas/paginas.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { CODIGOS, datosLd, equipoConLiga, etiquetasOg, filaResultado, migaLiga, migas, paginaConTarjeta, partidoLd,
   textoPartido, veredicto } from "../worker/compartir.js";
 import { textoEquipo } from "../worker/equipos.js";
@@ -13,6 +13,7 @@ import { textosLiga } from "../worker/ligas.js";
 import { lunesDe, resumirSemana, textosResultados } from "../worker/resultados.js";
 import { avisarBuscadores, horasRetryAfter, ordenDestinos, tocaIndexnow, HORAS_INDEXNOW } from "../worker/indexnow.js";
 import { textosPorra } from "../worker/porra.js";
+import { ARCHIVOS_WEB } from "../worker/visitas.js";
 import { INDEXNOW_CLAVE, INDEXNOW_DESTINOS } from "../worker/config.js";
 import { Reloj } from "../worker/tiempo.js";
 
@@ -373,4 +374,12 @@ for (const vacia of [null, { periodo: "siempre", desde: null, filas: [] }]) {
   assert.ok(textosPorra(vacia).texto.html.includes("Todavía no sale nadie en la clasificación"));
 }
 console.log("/porra: qué es, la clasificación con los apodos escapados, y sin nadie la invitación");
+// los archivos de la web cuyos errores acepta el panel de visitas: app.js y los módulos de js/
+const modulos = ["app", ...readdirSync(new URL("../public/js/", import.meta.url)).filter((f) => f.endsWith(".js")).map((f) => f.slice(0, -3))];
+assert.deepEqual([...ARCHIVOS_WEB].sort(), modulos.sort());
+// index.html: un solo punto de entrada (módulo) y los estilos fuera, sin <style> (la CSP no lo dejaría)
+const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+assert.ok(html.includes('<script type="module" src="/app.js"></script>') && !/<style\b/.test(html)
+  && html.includes('<link rel="stylesheet" href="/estilos.css">'));
+console.log(`la web: ${modulos.length} archivos de JavaScript (app.js y js/), los mismos que acepta el panel de visitas; sin <style> en index.html`);
 console.log("paginas: OK");

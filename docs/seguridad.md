@@ -34,12 +34,17 @@ la cuenta; para que los siguientes no lo lleven: GitHub → Settings → Emails 
 **Cabeceras** (las mismas en `app.py` y `public/_headers`; `test_paridad.py`
 comprueba que coinciden): `nosniff`, `X-Frame-Options: DENY`, `no-referrer`,
 `no-store`, HSTS de un año y una **CSP** que solo deja cargar el JS de la propia
-web (`script-src 'self'`, nada en línea), las fuentes de Google, los escudos de
+web (`script-src 'self'`, nada en línea), sus estilos (`style-src-elem 'self'` y Google Fonts:
+ningún `<style>` en línea, desde dic 2026 el CSS va en `public/estilos.css` y
+`public/privacidad.css`; `style-src-attr 'unsafe-inline'`, porque la web pinta atributos
+`style="..."` con anchos y tonos de la rampa; un navegador que no conoce esas dos, como Safari
+de antes de la 15.4, usa `style-src`, que sigue con `'unsafe-inline'`), las fuentes de Google, los escudos de
 `crests.football-data.org`, el manifiesto y el service worker de la propia web
 (`manifest-src 'self'`, `worker-src 'self'`) y Cloudflare Turnstile (`script-src` y
 `frame-src` de `challenges.cloudflare.com`, al crear una cuenta); un escudo de otro dominio se
 bloquea y la web pinta el monograma. Probado en Chromium en los dos sitios: la web pinta igual, sin
-violaciones, y un `<img onerror=...>` inyectado a mano no se ejecuta. Las
+violaciones, y un `<img onerror=...>` inyectado a mano no se ejecuta, ni se aplica un `<style>`
+inyectado (dic 2026). Las
 respuestas JSON llevan `default-src 'none'`.
 
 **Lo demás, revisado y bien:** todo lo que llega de la API pasa por `esc()`
