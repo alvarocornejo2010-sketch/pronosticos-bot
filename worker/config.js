@@ -1,3 +1,4 @@
+// @ts-check
 // Constantes del modelo y de la app. Son las de modelo.py y datos.py, copiadas una a una:
 // test_paridad.py comprueba que no se separen y que el modelo dé lo mismo en
 // los dos lenguajes. El porqué de cada valor está comentado en modelo.py y datos.py.
@@ -38,7 +39,10 @@ export const HORAS_VALIDEZ_RESTANTES = 24;
 // Las zonas de la tabla que proyecta la web: [nombre, desde, hasta], con los
 // puestos de abajo en negativo (-3 es el antepenúltimo). Descenso directo: el
 // puesto de promoción (el 16 en las ligas de 18) no cuenta. Reglas de 2025/26.
+/** @typedef {[nombre: string, desde: number, hasta: number]} Zona */
+/** @type {(bajan: number) => Zona[]} */
 const ZONAS_COMUNES = (bajan) => [["Campeón", 1, 1], ["Top 4", 1, 4], ["Descenso", -bajan, -1]];
+/** @type {Record<string, Zona[]>} */
 export const ZONAS = {
   PD: ZONAS_COMUNES(3), PL: ZONAS_COMUNES(3), SA: ZONAS_COMUNES(3), BL1: ZONAS_COMUNES(2),
   FL1: ZONAS_COMUNES(2), DED: ZONAS_COMUNES(2), PPL: ZONAS_COMUNES(2), BSA: ZONAS_COMUNES(4),
@@ -55,11 +59,13 @@ export const EXPONENTE_FUERZAS = 1.2;
 export const DIAS_REINTENTO_PREVIA2 = 1;
 // Los tiros a puerta de football-data.co.uk: la división de cada liga en sus CSV (el
 // Brasileirão no los trae) y cada cuánto se vuelven a bajar.
+/** @type {Record<string, string>} */
 export const DIVISION_TIROS = { PL: "E0", ELC: "E1", PD: "SP1", BL1: "D1", SA: "I1", FL1: "F1", DED: "N1", PPL: "P1" };
 export const HORAS_VALIDEZ_TIROS = 12;
 export const DIAS_VALIDEZ_TIROS_PREVIA = 30;
 export const HORAS_REINTENTO_TIROS = 6;
 export const ATAQUE_RECIEN_LLEGADO = 0.8;
+/** @type {Record<string, number>} */
 export const DEFENSA_RECIEN_LLEGADO = { PL: 1.1 };
 export const LIGA_DE_ARRIBA = { ELC: "PL" };
 export const ATAQUE_DESCENDIDO = 1.2;
@@ -110,11 +116,16 @@ export const MAX_INTENTOS_VALIDACION = 3;
 //   MAX_CALCULOS_PASADA   cuántos partidos se calculan como mucho en una pasada,
 //                         aunque tengan todo en caché (pasa cuando caducan
 //                         muchas predicciones a la vez).
+//
+// env: el de Workers (Env, con DB y los "vars") o un objeto suelto en las pruebas.
+/** @param {Record<string, any>} [env] */
 export function ajustes(env = {}) {
+  /** @type {(clave: string, defecto: number) => number} */
   const num = (clave, defecto) => {
     const v = env[clave];
     return v === undefined || v === null || v === "" ? defecto : Number(v);
   };
+  /** @type {(clave: string, defecto: string) => boolean} */
   const si = (clave, defecto) =>
     !["0", "false", "no"].includes(String(env[clave] ?? defecto).toLowerCase());
   return {
