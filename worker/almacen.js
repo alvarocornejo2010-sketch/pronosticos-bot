@@ -34,13 +34,14 @@ export const ESQUEMA = [
   // la mide contra el resultado real.
   // base: los datos del partido (hora, nombres, escudos) con los que se calculó;
   // si el calendario los cambia, la ficha se rehace sin recalcular los números.
+  // (Va la última y con DEFAULT porque así quedó en producción: se añadió con ALTER TABLE.)
   `CREATE TABLE IF NOT EXISTS predicciones (
      id        INTEGER PRIMARY KEY,
      utc       TEXT NOT NULL,
      liga      TEXT NOT NULL,
      calculado TEXT NOT NULL,
-     base      TEXT NOT NULL,
-     ficha     TEXT NOT NULL)`,
+     ficha     TEXT NOT NULL,
+     base      TEXT NOT NULL DEFAULT '')`,
   `CREATE INDEX IF NOT EXISTS predicciones_por_fecha ON predicciones (utc)`,
   // Las de un equipo, por su nombre (como los favoritos), para su página (equipos.js):
   // sin ellos, cada visita recorrería todas las predicciones. Las consultas los piden

@@ -73,7 +73,34 @@ secciones como `cache.json`) se lee fila a fila solo cuando se usa; la sección
 `tiros_filas` (las filas de cada CSV de tiros, ~15 KB cada una) ni siquiera se carga en
 cada pasada: se pide a D1 al ajustar las fuerzas de esa liga (`filasDeTiros`).
 
-**Tablas de D1** (se crean solas si faltan, `ESQUEMA` en `almacen.js`):
+**El esquema de D1, versionado** (dic 2026): las migraciones de `migrations/`
+(`0001_inicial.sql`, el esquema que había en producción, con `IF NOT EXISTS`) las aplica el
+despliegue, antes de subir el código (`npx wrangler d1 migrations apply pronosticos-bot
+--remote && npx wrangler deploy`, ver "Cloudflare: cómo se despliega" en `docs/despliegue.md`);
+D1 apunta las aplicadas en su tabla `d1_migrations` y hace una copia antes de cada una.
+`ESQUEMA` de `almacen.js` se queda como red de seguridad: el Worker lo ejecuta si una
+consulta no encuentra su tabla o su índice (una base nueva, una migración que no se
+aplicó), pero no arregla una columna que falte. `python pruebas/esquema.py` exige que las
+migraciones y `ESQUEMA` den el mismo esquema (tablas, columnas e índices), y `e2e.sh` crea
+la D1 local con las migraciones, como producción.
+
+**Para añadir una tabla, una columna o un índice:**
+1. `npx wrangler d1 migrations create pronosticos-bot <qué>` crea
+   `migrations/000N_<qué>.sql`: ahí el `CREATE TABLE IF NOT EXISTS`, el
+   `ALTER TABLE ... ADD COLUMN` (con `DEFAULT` si es `NOT NULL`: las filas que ya hay lo
+   necesitan) o el `CREATE INDEX IF NOT EXISTS`.
+2. Lo mismo en `ESQUEMA`: la tabla nueva entera, o la columna dentro del `CREATE TABLE` de su
+   tabla (que es como queda una base nueva).
+3. `python pruebas/esquema.py` (tienen que coincidir) y `bash pruebas/e2e.sh`.
+4. Nada en el panel: al fusionar, el despliegue aplica la migración y luego sube el código.
+
+**Solo añadir.** Durante el despliegue la base nueva convive un momento con el código de
+antes, y si la migración funciona pero el despliegue falla, se queda así hasta el siguiente:
+nada de borrar ni renombrar tablas o columnas en la misma migración que el código que deja de
+usarlas. Para quitar algo, primero el código que ya no lo usa y, en otra PR, la migración que
+lo borra. Una migración ya aplicada no se edita: se añade otra.
+
+**Tablas de D1** (se crean con las migraciones; si faltan, también con `ESQUEMA` en `almacen.js`):
 `cache` (secciones `ligas`, `priors`, `partidos_liga` con los partidos de cada
 liga de las tres temporadas, compactos (la de antes de la anterior, `PD:previa2`, desde el
 modelo 7), `fuerzas`, `calendario`,
