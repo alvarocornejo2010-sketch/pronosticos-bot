@@ -66,6 +66,14 @@ jobs:
           cache: npm
       - run: pip install -r requirements.txt
       - run: npm ci
+      # Los tipos del runtime de Workers (worker-configuration.d.ts) siguen a wrangler.jsonc,
+      # y los archivos con // @ts-check pasan tsc (ver "Tipos" en docs/pruebas.md)
+      - name: Tipos del Worker al día con wrangler.jsonc
+        run: npx wrangler types --check
+        env:
+          WRANGLER_SEND_METRICS: "false"
+      - name: Tipos del JavaScript (tsc, sin build)
+        run: npx tsc --noEmit -p jsconfig.json
       - name: Navegador para la revisión de la interfaz
         run: npx playwright install --with-deps chromium
       - name: API falsa, Flask, wrangler dev y caducidad

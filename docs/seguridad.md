@@ -85,8 +85,12 @@ defecto el mapa del código; se dejó apagado (ver "Cloudflare: cómo se desplie
 eso el `index.js` que sube la 4.153.0 es el de la 4.149.0 sin su última línea, el
 comentario que apuntaba al mapa. Otra: `wrangler deploy` se para sin subir nada si
 encuentra una carpeta `.cloudflare/output`, la de los proyectos que compilan con `cf`;
-aquí no la hay. Playwright 1.56.1 y
-axe-core 4.10.2 solo sirven a las pruebas. Para repasarlo: `pip install pip-audit &&
+aquí no la hay. Playwright 1.56.1,
+axe-core 4.10.2 y TypeScript 7.0.2 (dic 2026, publicada el 8 jul; ver "Tipos" en
+`docs/pruebas.md`) solo sirven a las pruebas. TypeScript no trae avisos en `npm audit`; los
+3 altos que da hoy (dic 2026) son de `ws` (de la 8.0.0 a la 8.22.2, por wrangler →
+miniflare), que ya estaban en `main`, y se van con una wrangler más nueva, con sus dos
+semanas. Para repasarlo: `pip install pip-audit &&
 pip-audit -r requirements.txt` y `npm audit`.
 
 **Riesgo que queda:** las rutas públicas solo leen, pero cada petición al

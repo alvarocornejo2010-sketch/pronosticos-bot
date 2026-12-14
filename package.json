@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --test-scheduled",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "tipos": "tsc --noEmit -p jsconfig.json"
   },
   "devDependencies": {
     "axe-core": "4.10.2",
     "playwright": "1.56.1",
+    "typescript": "7.0.2",
     "wrangler": "4.153.0"
   }
 }

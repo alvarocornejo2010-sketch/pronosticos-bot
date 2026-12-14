@@ -1,3 +1,4 @@
+// @ts-check
 // Las cuentas (oct 2026): usuario y contraseña, y un correo si la persona quiere, para
 // entrar con él y, el día que la web pueda mandar correos, recuperar la contraseña
 // (hoy no se verifica: eso necesita el plan de pago). La cuenta guarda los equipos que
@@ -38,18 +39,34 @@ const MAX_FALLOS = 10;                                // contraseñas mal seguid
 const BLOQUEO_MS = 15 * 60000;                        // ...y ese usuario espera esto
 const COOKIE = "sesion";
 
-const azar = (n) => crypto.getRandomValues(new Uint8Array(n));
-const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-const base64url = (bytes) =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const iso = (ms) => (ms ? new Date(ms).toISOString() : null);
+// Tipos (JSDoc, para `npx tsc`; ver jsconfig.json).
+/** El cuerpo JSON de una petición (cuerpoJson): lo que mande el navegador, sin comprobar. @typedef {Record<string, any>} Cuerpo */
+/**
+ * La sesión de la cookie (sesion()): token y su hash, la cuenta y lo que se enseña de ella.
+ * @typedef {{ token: string, hash: string, cuenta: string, vista: number, creada: number,
+ *   usuario: string | null, correo: string | null }} Sesion
+ */
+/**
+ * Lo que da intento(): la fila del usuario (INTENTO), si se puede comparar la contraseña, o solo
+ * { hasta } si está bloqueado (un solo tipo: tsc no sabe que hasta, si está, nunca es 0).
+ * @typedef {{ cuenta: string, sal: string, hash: string, bloqueado: number, hasta?: number }} FilaIntento
+ */
+/** @typedef {{ cuentas: number, escrituras_cuentas: number, intentos: number }} Contadores */
 
+const azar = (/** @type {number} */ n) => crypto.getRandomValues(new Uint8Array(n));
+const hex = (/** @type {Uint8Array} */ bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+const base64url = (/** @type {Uint8Array} */ bytes) =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const iso = (/** @type {number | null | undefined} */ ms) => (ms ? new Date(ms).toISOString() : null);
+
+/** @param {string} texto */
 async function sha256(texto) {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto))));
 }
 
 // El ID de una cuenta: los 40 primeros bits de su id, en letras de Crockford
 // ("K7P4-QX2M"). Sirve para identificarla (en el panel, en un aviso), no para entrar.
+/** @param {string} id (32 cifras hexadecimales) */
 export function idPublico(id) {
   let n = BigInt("0x" + id.slice(0, 10)), s = "";
   for (let i = 0; i < 8; i++) { s = ALFABETO[Number(n & 31n)] + s; n >>= 5n; }
@@ -58,6 +75,7 @@ export function idPublico(id) {
 
 // El usuario: de 3 a 24 letras sin tildes, números, punto, guion o guion bajo,
 // empezando por letra o número, sin distinguir mayúsculas. null si no vale.
+/** @param {unknown} texto @returns {string | null} */
 export function normalizarUsuario(texto) {
   const u = String(texto ?? "").trim().toLowerCase();
   return /^[a-z0-9][a-z0-9._-]{2,23}$/.test(u) ? u : null;
@@ -68,6 +86,7 @@ const TEXTO_USUARIO = "El usuario lleva de 3 a 24 letras (sin tildes ni ñ), nú
 // El correo, en minúsculas y sin espacios alrededor; null si no lo parece. Sin tildes
 // ni ñ (casi ningún proveedor los da). Un usuario no lleva "@": su sal y la de un
 // correo nunca coinciden.
+/** @param {unknown} texto @returns {string | null} */
 export function normalizarCorreo(texto) {
   const c = String(texto ?? "").trim().toLowerCase();
   return c.length <= 254 && /^[a-z0-9._%+-]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(c) ? c : null;
@@ -77,8 +96,9 @@ const TEXTO_CORREO = "Ese correo no parece bien escrito.";
 // Qué se repitió, si un lote chocó con un UNIQUE (dos a la vez, o un usuario o un correo
 // que ya están en otra cuenta): el lote va en una transacción, así que no queda nada a
 // medias. null si el error es otro.
+/** @param {unknown} e @returns {string | null} */
 function repetido(e) {
-  const m = String(e && e.message);
+  const m = String(e && /** @type {Error} */ (e).message);
   if (!/UNIQUE/i.test(m)) return null;
   if (/usuarios\.cuenta/.test(m)) return "Tu cuenta ya tiene usuario.";
   if (/correos\.correo/.test(m)) return "Ese correo ya está en otra cuenta.";
@@ -87,17 +107,22 @@ function repetido(e) {
 }
 
 // Lo que manda el navegador en vez de la contraseña: 32 bytes en hexadecimal.
+/** @param {unknown} c @returns {c is string} */
 const claveValida = (c) => typeof c === "string" && /^[0-9a-f]{64}$/.test(c);
+/** @type {(sal: string, clave: string) => Promise<string>} */
 const hashClave = (sal, clave) => sha256(sal + ":" + clave);
+/** @param {string} a @param {string} b */
 function iguales(a, b) {
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
   return x.length === y.length && crypto.subtle.timingSafeEqual(x, y);
 }
 
+/** @param {Request} request */
 function tokenDe(request) {
   const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)sesion=([A-Za-z0-9_-]{43})(?:;|$)/);
   return m ? m[1] : null;
 }
+/** @type {(token: string, segundos: number) => string} */
 const cookie = (token, segundos) =>
   `${COOKIE}=${token}; Path=/; Max-Age=${segundos}; HttpOnly; Secure; SameSite=Lax`;
 const COOKIE_FUERA = cookie("", 0);
@@ -106,6 +131,7 @@ const COOKIE_FUERA = cookie("", 0);
 // no-referrer el navegador manda Origin "null" y Sec-Fetch-Site "same-origin"
 // (Chromium manda el Origin de verdad). Aquí además la cookie es SameSite=Lax y el
 // cuerpo, JSON: desde otra web tampoco llegaría la sesión.
+/** @param {Request} request @param {URL} url */
 export function mismoSitio(request, url) {
   const sitio = request.headers.get("Sec-Fetch-Site");
   if (sitio && sitio !== "same-origin") return false;
@@ -113,6 +139,7 @@ export function mismoSitio(request, url) {
   return !desde || desde === "null" || desde === url.origin;
 }
 
+/** @param {Request} request @returns {Promise<Cuerpo | null>} */
 export async function cuerpoJson(request) {
   if (!(request.headers.get("Content-Type") || "").startsWith("application/json")) return null;
   if (Number(request.headers.get("Content-Length") || 0) > MAX_CUERPO) return null;
@@ -130,13 +157,14 @@ export async function cuerpoJson(request) {
 // (MAX_INTENTOS_DIA) y nadie más podía entrar. La IP solo es la clave del contador, que
 // vive un minuto en Cloudflare: aquí no se guarda. Sin el binding (o si falla) no frena:
 // los topes del día siguen ahí.
+/** @param {Partial<Env>} env @param {Request} request @param {string} tipo */
 export async function frenado(env, request, tipo) {
   const ip = request.headers.get("CF-Connecting-IP");
   if (!env.FRENO || !ip) return false;
   try {
     return !(await env.FRENO.limit({ key: tipo + ":" + ip })).success;
   } catch (e) {
-    console.error(`freno: ${(e && e.stack) || e}`);
+    console.error(`freno: ${(e && /** @type {Error} */ (e).stack) || e}`);
     return false;
   }
 }
@@ -144,6 +172,7 @@ const FRENADAS = new Set(["/crear", "/entrar", "/contrasena", "/correo", "/usuar
 
 // Nombres de equipo tal como los guarda la web (los de football-data): texto, sin
 // repetir, hasta MAX_EQUIPOS. Solo los ve su dueño, y la web los escapa al pintarlos.
+/** @param {unknown} lista @returns {string[]} */
 export function limpiarEquipos(lista) {
   if (!Array.isArray(lista)) return [];
   const vistos = new Set();
@@ -182,6 +211,10 @@ const ACERTADO = "UPDATE usuarios SET fallos = 0, bloqueado = 0 WHERE usuario = 
 const MAL = "Usuario o contraseña incorrectos.";
 
 export class Cuentas {
+  /**
+   * @param {Request} request @param {Env} env @param {import("./almacen.js").Almacen} almacen
+   * @param {Record<string, string>} cabeceras las de seguridad de todas las respuestas @param {number} [ahora]
+   */
   constructor(request, env, almacen, cabeceras, ahora = Date.now()) {
     this.request = request;
     this.env = env;
@@ -192,21 +225,24 @@ export class Cuentas {
     this.cabeceras = cabeceras;
     this.ahora = ahora;
     this.dia = new Reloj(this.aj.tz).local(ahora).fecha;
+    /** @type {Contadores | null} */
     this.contadores = null;   // { cuentas, escrituras_cuentas, intentos } de hoy, al primer uso
   }
 
+  /** @returns {Promise<Contadores>} */
   async leerContadores() {
     if (this.contadores) return this.contadores;
     const r = await this.almacen.consultar(() => this.db.prepare(
       `SELECT tipo, n FROM visitas WHERE dia = ?1 AND tipo IN ('cuentas', 'escrituras_cuentas', 'intentos')
        AND clave = ''`).bind(this.dia).all());
     this.contadores = { cuentas: 0, escrituras_cuentas: 0, intentos: 0 };
-    for (const f of r.results) this.contadores[f.tipo] = f.n;
+    for (const f of /** @type {{ tipo: keyof Contadores, n: number }[]} */ (r.results)) this.contadores[f.tipo] = f.n;
     return this.contadores;
   }
 
   // Escribe, si cabe en el tope del día, y lo apunta. Cada sentencia cuenta por dos
   // filas (la tabla y su índice): por lo alto.
+  /** @param {D1PreparedStatement[]} sentencias */
   async guardar(sentencias) {
     const c = await this.leerContadores();
     const gasto = sentencias.length * 2;
@@ -220,6 +256,7 @@ export class Cuentas {
   // Apunta un intento con ese usuario (INTENTO) y lo cuenta en el tope del día. Da su
   // fila si se puede comparar la contraseña; si no, null (no existe) o { hasta } (está
   // bloqueado hasta entonces).
+  /** @param {string | null} usuario @returns {Promise<FilaIntento | null>} */
   async intento(usuario) {
     const c = await this.leerContadores();
     if (c.intentos >= this.aj.maxIntentosDia) throw new SinIntentos();
@@ -229,9 +266,9 @@ export class Cuentas {
       this.db.prepare(`INSERT INTO visitas (dia, tipo, clave, n) VALUES (?1, 'intentos', '', 1)
         ON CONFLICT (dia, tipo, clave) DO UPDATE SET n = n + 1`).bind(this.dia),
     ]));
-    if (r.results.length) return r.results[0];
-    const f = await this.db.prepare("SELECT bloqueado FROM usuarios WHERE usuario = ?1").bind(usuario).first();
-    return f && f.bloqueado > this.ahora ? { hasta: f.bloqueado } : null;
+    if (r.results.length) return /** @type {FilaIntento} */ (r.results[0]);
+    const f = /** @type {{ bloqueado: number } | null} */ (await this.db.prepare("SELECT bloqueado FROM usuarios WHERE usuario = ?1").bind(usuario).first());
+    return f && f.bloqueado > this.ahora ? /** @type {FilaIntento} */ ({ hasta: f.bloqueado }) : null;
   }
 
   // La clave pública de Turnstile, si está configurado del todo (las dos claves); si
@@ -243,6 +280,7 @@ export class Cuentas {
   // Si el navegador pasó Turnstile en esta web y para crear la cuenta. Cada ficha vale
   // una vez (siteverify lo comprueba). La IP solo va a Cloudflare, para la comprobación;
   // aquí no se guarda.
+  /** @param {unknown} ficha la que dio Turnstile al navegador */
   async turnstileValido(ficha) {
     if (!this.sitioTurnstile()) return true;
     if (typeof ficha !== "string" || !ficha || ficha.length > 2048) return false;
@@ -250,39 +288,45 @@ export class Cuentas {
       const r = await fetch(this.aj.turnstileVerificar, { method: "POST", signal: AbortSignal.timeout(10000),
         body: new URLSearchParams({ secret: this.aj.turnstileSecreto, response: ficha,
           remoteip: this.request.headers.get("CF-Connecting-IP") || "" }) });
-      const d = await r.json();
+      const d = /** @type {{ success?: boolean, hostname?: string, action?: string }} */ (await r.json());
       return d.success === true && d.hostname === this.url.hostname && d.action === "crear";
     } catch { return false; }
   }
 
+  /** @param {number} hasta */
   bloqueo(hasta) {
     return this.error(`Demasiados intentos con este usuario: prueba dentro de ${
       Math.max(1, Math.ceil((hasta - this.ahora) / 60000))} min.`, 429);
   }
 
   // Lo que dice un intento que no acertó: el que puso el bloqueo ya lo avisa.
+  /** @param {FilaIntento} f @param {string} texto @param {number} status */
   fallo(f, texto, status) {
     return f.bloqueado > this.ahora ? this.bloqueo(f.bloqueado) : this.error(texto, status);
   }
 
+  /** @param {unknown} obj @param {number} [status] @param {Record<string, string>} [extra] cabeceras */
   json(obj, status = 200, extra = {}) {
     return new Response(JSON.stringify(obj), { status,
       headers: { ...this.cabeceras, "Content-Type": "application/json; charset=utf-8", ...extra } });
   }
+  /** @param {string} texto @param {number} status */
   error(texto, status) { return this.json({ error: texto }, status); }
+  /** @param {unknown} obj @param {string} token */
   conSesion(obj, token) {
     return this.json(obj, 200, { "Set-Cookie": cookie(token, DIAS_SESION * 86400) });
   }
 
   // La sesión de la cookie, si existe y no ha caducado (180 días sin usarse).
+  /** @returns {Promise<Sesion | null>} */
   async sesion() {
     const token = tokenDe(this.request);
     if (!token) return null;
     const hash = await sha256(token);
-    const f = await this.almacen.consultar(() => this.db.prepare(
+    const f = /** @type {{ cuenta: string, vista: number, creada: number, usuario: string | null, correo: string | null } | null} */ (await this.almacen.consultar(() => this.db.prepare(
       `SELECT s.cuenta, s.vista, c.creada, u.usuario, e.correo FROM sesiones s JOIN cuentas c ON c.id = s.cuenta
        LEFT JOIN usuarios u ON u.cuenta = s.cuenta LEFT JOIN correos e ON e.cuenta = s.cuenta
-       WHERE s.hash = ?1`).bind(hash).first());
+       WHERE s.hash = ?1`).bind(hash).first()));
     if (!f) return null;
     if (f.vista < this.ahora - DIAS_SESION * MS_DIA) {
       await this.guardar([this.db.prepare("DELETE FROM sesiones WHERE hash = ?1").bind(hash)]).catch(() => {});
@@ -292,18 +336,21 @@ export class Cuentas {
       correo: f.correo ?? null };
   }
 
+  /** @param {string} cuenta @returns {Promise<string[]>} */
   async equipos(cuenta) {
     const r = await this.almacen.consultar(() => this.db.prepare(
       "SELECT equipo FROM favoritos WHERE cuenta = ?1 ORDER BY creado, equipo").bind(cuenta).all());
-    return r.results.map((f) => f.equipo);
+    return /** @type {{ equipo: string }[]} */ (r.results).map((f) => f.equipo);
   }
 
+  /** @param {string} cuenta @param {unknown} lista */
   sumarEquipos(cuenta, lista) {
     return limpiarEquipos(lista).map((n, i) =>
       this.db.prepare(SUMAR_EQUIPO).bind(cuenta, n, this.ahora + i, MAX_EQUIPOS));
   }
 
   // Lo que la web sabe de la cuenta (GET /api/cuenta, al crear y al entrar).
+  /** @param {string} cuenta @param {number} creada @param {string | null} usuario @param {string | null} [correo] */
   async publica(cuenta, creada, usuario, correo) {
     return { id: idPublico(cuenta), usuario, correo: correo ?? null, creada: iso(creada),
       equipos: await this.equipos(cuenta) };
@@ -311,6 +358,7 @@ export class Cuentas {
 
   // Una sesión nueva en la cuenta: la cookie, y cada cuenta con sus MAX_SESIONES
   // sesiones más recientes.
+  /** @param {string} cuenta @param {string} token */
   async sentenciasSesion(cuenta, token) {
     return [
       this.db.prepare("INSERT INTO sesiones (hash, cuenta, creada, vista) VALUES (?1, ?2, ?3, ?3)")
@@ -353,6 +401,7 @@ export class Cuentas {
   // contadores por día (visitas, tipo "cuentas"). Dos a la vez pueden pasarse en una:
   // es un tope, no una cuenta. Un usuario o un correo repetidos los para la base
   // (UNIQUE, repetido).
+  /** @param {Cuerpo} body */
   async crear(body) {
     const usuario = normalizarUsuario(body.usuario);
     if (!usuario) return this.error(TEXTO_USUARIO, 400);
@@ -388,6 +437,7 @@ export class Cuentas {
 
   // El correo de una cuenta, con la contraseña pasada por PBKDF2 con el correo de sal
   // (clave_correo) y su propia sal de aquí. Sin verificar: hoy no se le manda nada.
+  /** @param {string} cuenta @param {string} correo @param {string} clave */
   async sentenciaCorreo(cuenta, correo, clave) {
     const sal = hex(azar(16));
     return this.db.prepare(`INSERT INTO correos (correo, cuenta, sal, hash, verificado, creado)
@@ -399,23 +449,25 @@ export class Cuentas {
   // había en este navegador se suman a los de la cuenta. MAX_FALLOS intentos seguidos
   // sin acertar (con el usuario o con el correo: van a la misma cuenta) bloquean la
   // cuenta BLOQUEO_MS (intento).
+  /** @param {Cuerpo} body */
   async entrar(body) {
     if (!claveValida(body.clave)) return this.error(MAL, 401);
     const conCorreo = body.correo !== undefined;
     const nombre = conCorreo ? normalizarCorreo(body.correo) : normalizarUsuario(body.usuario);
     if (!nombre) return this.error(MAL, 401);
-    const e = conCorreo ? await this.almacen.consultar(() => this.db.prepare(
+    const e = conCorreo ? /** @type {{ sal: string, hash: string, correo: string, usuario: string } | null} */ (await this.almacen.consultar(() => this.db.prepare(
       `SELECT e.sal, e.hash, e.correo, u.usuario FROM correos e JOIN usuarios u ON u.cuenta = e.cuenta
-       WHERE e.correo = ?1`).bind(nombre).first()) : null;
+       WHERE e.correo = ?1`).bind(nombre).first())) : null;
     const usuario = conCorreo ? (e ? e.usuario : "") : nombre;   // "": cuenta igual el intento
     const f = await this.intento(usuario);
     if (!f) return this.error(MAL, 401);
     if (f.hasta) return this.bloqueo(f.hasta);
-    const { sal, hash } = conCorreo ? e : f;
+    // (con el correo, e existe: si no, el intento con "" ya volvió arriba)
+    const { sal, hash } = /** @type {{ sal: string, hash: string }} */ (conCorreo ? e : f);
     if (!iguales(await hashClave(sal, body.clave), hash)) return this.fallo(f, MAL, 401);
-    const c = await this.db.prepare(
+    const c = /** @type {{ creada: number, correo: string | null } | null} */ (await this.db.prepare(
       `SELECT c.creada, e.correo FROM cuentas c LEFT JOIN correos e ON e.cuenta = c.id WHERE c.id = ?1`)
-      .bind(f.cuenta).first();
+      .bind(f.cuenta).first());
     if (!c) return this.error(MAL, 401);
     const token = base64url(azar(32));
     await this.guardar([
@@ -428,6 +480,7 @@ export class Cuentas {
   }
 
   // POST /api/cuenta/equipo {equipo, seguir}: la estrella de un equipo.
+  /** @param {Cuerpo} body @param {Sesion} s */
   async equipo(body, s) {
     const [nombre] = limpiarEquipos([body.equipo]);
     if (!nombre || typeof body.seguir !== "boolean") return this.error("Falta el equipo.", 400);
@@ -445,19 +498,21 @@ export class Cuentas {
 
   // POST /api/cuenta/porra {id, signo}: lo que elige en un partido (1, X o 2; null lo
   // quita), hasta que empieza (porra.js).
+  /** @param {Cuerpo} body @param {Sesion} s */
   async porra(body, s) {
     const id = body.id, signo = body.signo === null ? null : body.signo;
     if (!Number.isSafeInteger(id) || id <= 0 || (signo !== null && !SIGNOS.has(signo))) {
       return this.error("Elige 1, X o 2.", 400);
     }
     const no = await noSePuede(this.almacen, id, this.ahora);
-    if (no) return this.error(...no);
+    if (no) return this.error(.../** @type {[string, number]} */ (no));
     await this.guardar([sentenciaPorra(this.db, s.cuenta, id, signo, this.ahora)]);
     return this.json({ ok: true, id, signo });
   }
 
   // POST /api/cuenta/apodo {apodo}: el apodo con que sale en la clasificación de la porra
   // (null lo quita y deja de salir). Distinto de su usuario y de los de los demás.
+  /** @param {Cuerpo} body @param {Sesion} s */
   async apodo(body, s) {
     // la clasificación guardada se tira: quien pone, cambia o quita su apodo se ve al momento
     const tirar = this.db.prepare("DELETE FROM documentos WHERE clave LIKE 'clasificacion:%'");
@@ -466,12 +521,13 @@ export class Cuentas {
       return this.json({ ok: true, apodo: null });
     }
     if (typeof body.apodo !== "string") return this.error("Falta el apodo.", 400);
-    const [a, mal] = normalizarApodo(body.apodo, s.usuario);
+    // ([apodo, null] o [null, por qué no vale])
+    const [a, mal] = /** @type {[{ apodo: string, clave: string } | null, string]} */ (normalizarApodo(body.apodo, s.usuario));
     if (!a) return this.error(mal, 400);
     try {
       await this.guardar([sentenciaApodo(this.db, s.cuenta, a, this.ahora), tirar]);
     } catch (e) {
-      if (/UNIQUE/i.test(String(e && e.message))) return this.error("Ese apodo ya lo usa otra persona: elige otro.", 409);
+      if (/UNIQUE/i.test(String(e && /** @type {Error} */ (e).message))) return this.error("Ese apodo ya lo usa otra persona: elige otro.", 409);
       throw e;
     }
     return this.json({ ok: true, apodo: a.apodo });
@@ -481,6 +537,7 @@ export class Cuentas {
   // sesión robada no sirve para probar contraseñas. Da la respuesta de error, o null si
   // es la buena (y entonces la cuenta de fallos vuelve a 0, aunque lo que venga después
   // falle). 403 y no 401: 401 es "sin sesión", y la web saldría de la cuenta.
+  /** @param {Sesion} s @param {unknown} actual */
   async comprobarActual(s, actual) {
     const actualMal = "La contraseña actual no es esa.";
     if (!claveValida(actual)) return this.error(actualMal, 403);
@@ -496,6 +553,7 @@ export class Cuentas {
   // correo, la nueva también con su sal (nueva_correo), o entrar con el correo seguiría
   // pidiendo la vieja. Las demás sesiones se cierran (si alguien la sabía, deja de estar
   // dentro); la de este aparato sigue.
+  /** @param {Cuerpo} body @param {Sesion} s */
   async contrasena(body, s) {
     if (!s.usuario) return this.error("Tu cuenta aún no tiene usuario: ponle uno primero.", 409);
     if (!claveValida(body.nueva)) return this.error("Falta la contraseña nueva.", 400);
@@ -516,6 +574,7 @@ export class Cuentas {
   // POST /api/cuenta/correo {correo, clave_correo, actual}: pone o cambia el correo de
   // la cuenta (correo vacío: lo quita), con la contraseña actual. El correo nuevo
   // queda sin verificar.
+  /** @param {Cuerpo} body @param {Sesion} s */
   async correo(body, s) {
     if (!s.usuario) return this.error("Tu cuenta aún no tiene usuario: ponle uno primero.", 409);
     const correo = body.correo ? normalizarCorreo(body.correo) : null;
@@ -538,6 +597,7 @@ export class Cuentas {
 
   // POST /api/cuenta/usuario {usuario, clave}: usuario y contraseña para una cuenta de
   // la primera versión (que se entraba con un código). El código deja de valer.
+  /** @param {Cuerpo} body @param {Sesion} s */
   async ponerUsuario(body, s) {
     if (s.usuario) return this.error("Tu cuenta ya tiene usuario.", 409);
     const usuario = normalizarUsuario(body.usuario);
@@ -559,6 +619,7 @@ export class Cuentas {
   }
 
   // POST /api/cuenta/salir {todas}: cierra la sesión de este aparato, o las de todos.
+  /** @param {Cuerpo} body @param {Sesion | null} s */
   async salir(body, s) {
     if (s) {
       await this.guardar([body.todas
@@ -569,8 +630,9 @@ export class Cuentas {
   }
 
   // GET /api/cuenta/datos: todo lo que hay guardado de la cuenta, para descargarlo.
+  /** @param {Sesion} s */
   async datos(s) {
-    const [cuenta, correos, accesos, sesiones, equipos, porra, apodo] = await this.almacen.consultar(() => this.db.batch([
+    const [cuenta, correos, accesos, sesiones, equipos, porra, apodo] = /** @type {D1Result<Record<string, any>>[]} */ (await this.almacen.consultar(() => this.db.batch([
       this.db.prepare("SELECT id, creada, vista FROM cuentas WHERE id = ?1").bind(s.cuenta),
       this.db.prepare("SELECT correo, verificado, creado FROM correos WHERE cuenta = ?1").bind(s.cuenta),
       this.db.prepare("SELECT tipo, creado FROM accesos WHERE cuenta = ?1 ORDER BY creado").bind(s.cuenta),
@@ -578,7 +640,7 @@ export class Cuentas {
       this.db.prepare("SELECT equipo, creado FROM favoritos WHERE cuenta = ?1 ORDER BY creado").bind(s.cuenta),
       this.db.prepare("SELECT partido, signo, cuando FROM porra WHERE cuenta = ?1 ORDER BY cuando").bind(s.cuenta),
       this.db.prepare("SELECT apodo, desde FROM apodos WHERE cuenta = ?1").bind(s.cuenta),
-    ]));
+    ])));
     const c = cuenta.results[0];
     const datos = {
       descargado: iso(this.ahora),
@@ -600,6 +662,7 @@ export class Cuentas {
   // POST /api/cuenta/borrar: la cuenta entera, ya (sin papelera). D1 guarda copias de
   // los últimos 7 días (Time Travel): pasado eso, no queda nada. No mira el tope del
   // día: borrar la cuenta tiene que funcionar siempre (y solo se borra una vez).
+  /** @param {Sesion} s */
   async borrar(s) {
     await this.almacen.escribir([
       this.db.prepare("DELETE FROM porra WHERE cuenta = ?1").bind(s.cuenta),
@@ -629,6 +692,7 @@ export class Cuentas {
   }
 
   // Cada ruta, por su nombre: una que no esté aquí da 404 (nunca cae en otra).
+  /** @param {string} ruta */
   async despachar(ruta) {
     if (this.request.method === "GET" || this.request.method === "HEAD") {
       if (ruta === "/") return this.ver();
@@ -678,8 +742,10 @@ export const RUTAS_CUENTA = {
 // Para el panel de visitas: cuántas cuentas hay, cuántas se crearon esta semana
 // (también las ya borradas: el contador del tope), cuántas entraron y cuántos intentos
 // de entrar hubo (muchos más que entradas: alguien probando contraseñas).
+/** @param {import("./almacen.js").Almacen} almacen @param {string} desde7 (el día de hace 7, de Lima) @param {number} [ahora] */
 export async function resumenCuentas(almacen, desde7, ahora = Date.now()) {
-  const f = await almacen.consultar(() => almacen.db.prepare(
+  // (una fila siempre: es un count)
+  const f = /** @type {Record<string, number>} */ (await almacen.consultar(() => almacen.db.prepare(
     `SELECT count(*) AS total, coalesce(sum(vista >= ?1), 0) AS activas,
        (SELECT count(DISTINCT cuenta) FROM favoritos) AS con_equipos,
        (SELECT count(DISTINCT cuenta) FROM porra) AS con_porra,
@@ -689,7 +755,7 @@ export async function resumenCuentas(almacen, desde7, ahora = Date.now()) {
        (SELECT count(*) FROM correos) AS con_correo,
        (SELECT coalesce(sum(n), 0) FROM visitas WHERE tipo = 'cuentas' AND clave = '' AND dia >= ?2) AS creadas,
        (SELECT coalesce(sum(n), 0) FROM visitas WHERE tipo = 'intentos' AND clave = '' AND dia >= ?2) AS intentos
-     FROM cuentas`).bind(ahora - 7 * MS_DIA, desde7).first());
+     FROM cuentas`).bind(ahora - 7 * MS_DIA, desde7).first()));
   return { total: f.total, creadas: f.creadas, activas: f.activas, con_equipos: f.con_equipos,
     con_porra: f.con_porra, porra_semana: f.porra_semana, con_apodo: f.con_apodo,
     con_usuario: f.con_usuario, con_correo: f.con_correo, intentos: f.intentos };

@@ -26,7 +26,8 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
     un CSV de tiros, para la vigilancia). `paginas.mjs` mira también los datos estructurados
     de un partido: sus equipos, su liga y su camino, y que un nombre no puede cerrar la
     etiqueta.
-  - **Flask contra el Worker**: `bash pruebas/e2e.sh`. Levanta la API falsa
+  - **Flask contra el Worker**: antes de nada, los tipos (ver "Tipos" abajo): `npx wrangler
+    types --check` y `npx tsc --noEmit -p jsconfig.json`. Luego `bash pruebas/e2e.sh`. Levanta la API falsa
     (`pruebas/api_falsa.py`, determinista, que sirve además los CSV de tiros a puerta de
     football-data.co.uk de sus mismos partidos: otros nombres, uno escrito de dos formas,
     fechas de dos y cuatro cifras, alguno con el día de al lado, tiros en blanco y los 4 más
@@ -158,3 +159,29 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
   vigilancia → Run workflow, con una URL que no exista. En un repo público, GitHub
   desactiva las tareas programadas tras 60 días sin actividad (avisa antes por
   email; se reactivan en la pestaña Actions).
+
+## Tipos (dic 2026)
+
+El JavaScript del Worker se comprueba con TypeScript sin pasar a TypeScript ni añadir un
+paso de build: `npm run tipos` (`npx tsc --noEmit -p jsconfig.json`). Lo hace la CI
+(**Flask contra el Worker**, antes de `e2e.sh`). TypeScript va solo en devDependencies, fijado
+(7.0.2, el compilador nativo: revisa los cuatro archivos en ~0,2 s), y no llega a lo que se
+despliega.
+
+- **Qué se revisa:** solo los archivos de `worker/` que empiezan por `// @ts-check`: hoy
+  `modelo.js`, `config.js`, `almacen.js` y `cuentas.js`. `jsconfig.json` lleva
+  `checkJs: false` a propósito: con `true` entraría todo `worker/` por las importaciones (unos
+  1.400 errores, casi todos parámetros sin tipo). Con `strict` completo.
+- **Los tipos van en JSDoc**: `@param`, `@returns`, `@typedef` (las fichas y las filas de D1 en
+  `almacen.js`, las fuerzas y los partidos compactos en `modelo.js`, la sesión en `cuentas.js`)
+  y, donde tsc no puede saber algo que el código sí garantiza, un `/** @type {...} */ (expr)`
+  con un comentario del porqué. Solo comentarios: el código que corre no cambia.
+- **Los del runtime** (`D1Database`, `Request`, `crypto.subtle`, `Env` con sus bindings): en
+  `worker-configuration.d.ts`, generado con `npx wrangler types` desde la propia wrangler (sin
+  `@cloudflare/workers-types`). Si cambia `wrangler.jsonc` (un binding, una variable, la fecha
+  de compatibilidad) o se sube wrangler, se vuelve a generar y se sube con el cambio: la CI lo
+  comprueba con `npx wrangler types --check`.
+- **Para sumar otro archivo:** `// @ts-check` en su primera línea, `npm run tipos` y los
+  JSDoc que pida, sin tocar el código. Si tsc encuentra un fallo de verdad, se arregla en otra
+  PR, aparte.
+

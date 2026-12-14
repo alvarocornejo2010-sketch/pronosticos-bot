@@ -1,0 +1,21 @@
+{
+  // Comprobación de tipos del JavaScript del Worker, sin TypeScript ni build:
+  // `npx tsc --noEmit -p jsconfig.json` (ver "Tipos" en docs/pruebas.md).
+  // checkJs va en false a propósito: solo se revisan los archivos que empiezan por
+  // `// @ts-check`. Con true entraría todo worker/ por las importaciones.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": true,
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023"],
+    "types": [],
+    "skipLibCheck": true
+  },
+  // worker-configuration.d.ts: los tipos del runtime de Workers y de env, generados con
+  // `npx wrangler types` (otra vez si cambia wrangler.jsonc).
+  "include": ["worker/**/*.js", "worker-configuration.d.ts"]
+}

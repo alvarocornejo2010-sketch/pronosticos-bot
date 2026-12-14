@@ -36,7 +36,7 @@ Corre en dos sitios con la misma lógica:
 - Ficheros clave: `modelo.py`, `datos.py`, `app.py`, `public/index.html`, `public/app.js` y `public/js/`,
   `public/estilos.css`,
   `validacion.py`, `worker/`, `wrangler.jsonc`, `test_paridad.py`, `pruebas/`,
-  `.github/workflows/`, `afinar_liga.py`, `afinar_champions.py`, `diagnostico.py`
+  `.github/workflows/`, `jsconfig.json`, `afinar_liga.py`, `afinar_champions.py`, `diagnostico.py`
 - **El repo es público**: todo lo que se sube (y su historial) lo ve cualquiera.
   Ver "Seguridad" en `docs/seguridad.md`.
 
@@ -181,6 +181,11 @@ esa parte (no se cargan solos):
   funciona" en `docs/cloudflare.md`).
 - Antes de depurar "la web no se actualiza", mirar primero qué versión está
   viva: Cloudflare → Deployments (y sus Logs).
+- **Tipos sin TypeScript:** los archivos de `worker/` que empiezan por `// @ts-check` pasan
+  `npm run tipos` (`tsc --noEmit -p jsconfig.json`, en la CI), con los tipos en JSDoc y sin
+  tocar el código; para sumar uno, la cabecera y los JSDoc que pida. Si cambia
+  `wrangler.jsonc` o se sube wrangler, `npx wrangler types` otra vez (ver "Tipos" en
+  `docs/pruebas.md`).
 - **Una tabla, columna o índice nuevo en D1:** `npx wrangler d1 migrations create
   pronosticos-bot <qué>` y escribir ahí el `CREATE TABLE IF NOT EXISTS`, el `ALTER TABLE ...
   ADD COLUMN` (con `DEFAULT` si es `NOT NULL`) o el `CREATE INDEX IF NOT EXISTS`; lo mismo en
