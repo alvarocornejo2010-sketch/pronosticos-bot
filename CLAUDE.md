@@ -106,6 +106,9 @@ Cada una, con el archivo donde está el detalle.
 - **Una wrangler nueva se sube con dos semanas de vida**, mirando qué cambia en el
   despliegue (`docs/seguridad.md`).
 - **Si cambia el reglamento de una liga**, cambiar sus zonas en `ZONAS` (`docs/tabla.md`).
+- **El esquema de D1 va en migraciones** (`migrations/`, las aplica el despliegue) **y en
+  `ESQUEMA`** de `almacen.js` (la red de seguridad): los dos a la vez, solo para añadir, y una
+  migración ya aplicada no se edita (`docs/cloudflare.md`).
 
 ## Mapa de docs/
 
@@ -178,6 +181,14 @@ esa parte (no se cargan solos):
   funciona" en `docs/cloudflare.md`).
 - Antes de depurar "la web no se actualiza", mirar primero qué versión está
   viva: Cloudflare → Deployments (y sus Logs).
+- **Una tabla, columna o índice nuevo en D1:** `npx wrangler d1 migrations create
+  pronosticos-bot <qué>` y escribir ahí el `CREATE TABLE IF NOT EXISTS`, el `ALTER TABLE ...
+  ADD COLUMN` (con `DEFAULT` si es `NOT NULL`) o el `CREATE INDEX IF NOT EXISTS`; lo mismo en
+  `ESQUEMA` de `worker/almacen.js` (la columna, dentro del `CREATE TABLE` de su tabla);
+  `python pruebas/esquema.py` tiene que pasar, y `bash pruebas/e2e.sh`. En el panel no hay que
+  hacer nada: al fusionar, Workers Builds aplica la migración antes de subir el código. Solo
+  añadir: para quitar algo, primero el código que deja de usarlo y en otra PR la migración
+  (ver "El esquema de D1, versionado" en `docs/cloudflare.md`).
 - `modelo.py` no puede importar nada de red, disco, Flask ni hilos: es lo que importan las
   herramientas de afinado y las pruebas. Lo que pide datos va en `datos.py`, y lo de Flask,
   en `app.py`. Importar cualquiera de los tres no gasta cuota de la API.

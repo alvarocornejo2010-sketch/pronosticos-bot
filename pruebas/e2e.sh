@@ -64,6 +64,10 @@ python3 "$REPO/pruebas/correr_flask.py" "$P_API" "$TMP/flask.json"
 curl -s "http://127.0.0.1:$P_API/__reset" > /dev/null
 
 echo "== Worker"
+# la D1 local nace de las migraciones, como la de producción (no de ESQUEMA de almacen.js)
+(cd "$REPO" && WRANGLER_SEND_METRICS=false npx wrangler d1 migrations apply pronosticos-bot --local --persist-to "$TMP/d1" \
+  > "$TMP/migraciones.log" 2>&1) || { cat "$TMP/migraciones.log"; exit 1; }
+grep -c "✅" "$TMP/migraciones.log" | xargs -I{} echo "migraciones aplicadas a la D1 local: {}"
 (cd "$REPO" && WRANGLER_SEND_METRICS=false npx wrangler dev --test-scheduled --port "$P_W" --ip 127.0.0.1 --inspector-port "$P_INS" \
   --persist-to "$TMP/d1" \
   --var FOOTBALL_DATA_TOKEN:token_falso_de_prueba --var UPDATE_SECRET:secreto_de_prueba_123 \
