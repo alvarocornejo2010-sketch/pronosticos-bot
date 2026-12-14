@@ -10,8 +10,12 @@ Create → Import a repository): **un push a `main` despliega solo**, con
 comando de build; antes de dic 2026, `npx wrangler deploy` a secas).
 - **Las migraciones primero** (ver "El esquema de D1, versionado" en `docs/cloudflare.md`):
   si una falla, se deshace esa migración y no se sube el código, y la web sigue con el de
-  antes. Sin terminal (como en Workers Builds), wrangler no pregunta y hace una copia de la
-  base antes de aplicar.
+  antes. Sin terminal (como en Workers Builds), wrangler no pregunta ("Using fallback value
+  in non-interactive context: yes") y no hace ninguna copia de la base antes de aplicar: si
+  hiciera falta volver atrás, Time Travel de D1 guarda los últimos 7 días. Desde la 4.165.0
+  hay además `--force`, que se salta la pregunta a propósito; no hace falta ponerlo (sin
+  terminal la respuesta ya es sí), y comprobado en dic 2026 que con la 4.171.0 se porta igual
+  que con la 4.153.0.
 - **Dónde se cambia:** Workers & Pages → `pronosticos-bot` → Settings → Build →
   "Deploy command". Si la build falla con un error de autenticación (código 10000), el token
   de la build (en esa misma pantalla, "API token") necesita permiso de D1: Edit. El Worker del panel tiene que
@@ -25,7 +29,9 @@ las líneas de los errores sin atrapar, después de que corra el Worker (según 
 documentación, sin gastar CPU ni contar en el tamaño). Aquí no aporta: los errores se
 atrapan y los escribe el propio Worker (`console.error` con `e.stack`), y esos no se
 traducen. Con `false`, el despliegue sube lo mismo que con la 4.149.0. Si algún día hace
-falta ver en los Logs la línea de `worker/` de un error sin atrapar, quitar esa línea.
+falta ver en los Logs la línea de `worker/` de un error sin atrapar, quitar esa línea. Desde
+la 4.171.0 wrangler solo sube el mapa por defecto si el Worker tiene `observability`
+activado, y aquí lo está (`wrangler.jsonc`), así que `false` sigue haciendo falta.
 
 **Builds de las otras ramas: hay que desactivarlos** (Settings → Build → Branch
 control → desmarcar "Enable Preview Builds"). Un Worker creado desde el 22 sept

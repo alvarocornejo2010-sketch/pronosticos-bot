@@ -12,6 +12,6 @@
     "axe-core": "4.10.2",
     "playwright": "1.56.1",
     "typescript": "7.0.2",
-    "wrangler": "4.153.0"
+    "wrangler": "4.171.0"
   }
 }
