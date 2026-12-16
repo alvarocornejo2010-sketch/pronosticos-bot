@@ -45,6 +45,10 @@ for (const d of estado.dias) for (const p of d.partidos) for (const e of [p.loca
 const FAVORITOS = [...veces.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([e]) => e);
 // un equipo de LaLiga para su página (tiene tabla, fuerza y forma)
 const EQUIPO = estado.dias.flatMap((d) => d.partidos).find((p) => p.liga_codigo === "PD").local_id;
+// su forma: sus últimos de liga, hasta 5. Cuántos lleva depende del calendario de mentira de
+// la hora (el 16 dic 2026 tocó uno con 3 y la prueba, que pedía siempre 5, falló sin motivo)
+const FORMA = (await (await fetch(W + "/api/equipo/" + EQUIPO)).json()).forma.length;
+if (FORMA < 1 || FORMA > 5) { console.error(`la API no da la forma del equipo ${EQUIPO} (${FORMA})`); process.exit(1); }
 // el historial de resultados, de mentira: los partidos de la semana con pronóstico, "terminados"
 const MARCADORES = [[2, 0], [1, 1], [0, 1], [3, 2], [0, 0], [1, 2], [4, 1]];
 const jugados = estado.dias.flatMap((d) => d.partidos.filter((p) => !p.pendiente).map((p) => ({ ...p, fecha: d.fecha })))
@@ -168,7 +172,8 @@ for (const [ancho, alto] of ANCHOS) {
     if (extra === "equipo") {
       // su ficha entera: la fuerza (de /api/equipo) y la proyección ya simulada
       await p.waitForFunction(() => document.querySelector(".eq-fuerza") && document.querySelector(".eq-proy b"), null, { timeout: 30000 });
-      if (await p.locator(".eq-forma li").count() !== 5) fallo(`${ancho}px: la página del equipo no trae su forma`);
+      const n = await p.locator(".eq-forma li").count();
+      if (n !== FORMA) fallo(`${ancho}px: la página del equipo no trae su forma (${n} de ${FORMA})`);
     }
     await p.evaluate(() => document.fonts.ready);
     if (extra === "claros" || extra === "renidos") {
