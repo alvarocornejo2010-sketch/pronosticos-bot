@@ -77,7 +77,9 @@ cada pasada: se pide a D1 al ajustar las fuerzas de esa liga (`filasDeTiros`).
 (`0001_inicial.sql`, el esquema que había en producción, con `IF NOT EXISTS`) las aplica el
 despliegue, antes de subir el código (`npx wrangler d1 migrations apply pronosticos-bot
 --remote && npx wrangler deploy`, ver "Cloudflare: cómo se despliega" en `docs/despliegue.md`);
-D1 apunta las aplicadas en su tabla `d1_migrations` y hace una copia antes de cada una.
+D1 apunta las aplicadas en su tabla `d1_migrations`. wrangler no hace ninguna copia antes
+(comprobado en dic 2026 con la 4.153.0 y la 4.171.0): para volver atrás está Time Travel, los
+últimos 7 días.
 `ESQUEMA` de `almacen.js` se queda como red de seguridad: el Worker lo ejecuta si una
 consulta no encuentra su tabla o su índice (una base nueva, una migración que no se
 aplicó), pero no arregla una columna que falte. `python pruebas/esquema.py` exige que las
