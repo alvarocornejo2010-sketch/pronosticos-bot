@@ -9,6 +9,8 @@ robots.txt lo deja fuera; y Flask no lo tiene. Y la CPU de leerlo.
 Uso: python pruebas/ics.py PUERTO_WORKER PUERTO_INSPECTOR DIR_D1 UPDATE_SECRET MAX_MS"""
 import calendar, glob, json, re, sqlite3, sys, time, urllib.error, urllib.request
 
+_IPS = iter(range(1, 250))  # una IP por petición con el secreto: el freno se prueba en secreto.py
+
 from medir_cpu import Medidor
 
 W, D1, SECRETO, MAX_MS = f"http://127.0.0.1:{sys.argv[1]}", sys.argv[3], sys.argv[4], float(sys.argv[5])
@@ -166,7 +168,7 @@ assert max(ms) <= MAX_MS, ms
 
 # 6. el tope de nuevos del día (MAX_CALENDARIOS_DIA=5): cuentan los creados, también los
 # que se volvieron a crear (y el de la prueba de la interfaz, si ya corrió)
-visitas = lambda: json.load(urllib.request.urlopen(W + f"/api/visitas?token={SECRETO}"))
+visitas = lambda: json.load(urllib.request.urlopen(urllib.request.Request(W + "/api/visitas", headers={"Authorization": f"Bearer {SECRETO}", "CF-Connecting-IP": f"10.74.0.{next(_IPS)}"})))
 hoy = visitas()["hoy"]
 nuevos_hoy = lambda: db.execute("SELECT coalesce(sum(n), 0) FROM visitas WHERE dia = ? AND tipo = 'calendarios' AND clave = ''",
                                 (hoy,)).fetchone()[0]

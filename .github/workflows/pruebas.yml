@@ -31,7 +31,7 @@ jobs:
           node-version: "22"
       - run: pip install -r requirements.txt
       - name: Sintaxis del Worker y de la web
-        run: for f in worker/*.js public/app.js public/js/*.js public/sw.js public/imagen.js; do node --check "$f"; done
+        run: for f in worker/*.js public/app.js public/js/*.js public/sw.js public/imagen.js public/visitas-panel.js; do node --check "$f"; done
       - name: El modelo da lo mismo en los dos lenguajes
         run: python test_paridad.py
       - name: El esquema de D1 de las migraciones es el de ESQUEMA (almacen.js)
@@ -46,6 +46,8 @@ jobs:
         run: node pruebas/push.mjs
       - name: Vigilancia (desde cuándo falla un CSV de tiros)
         run: node pruebas/salud.mjs
+      - name: El secreto de las rutas del dueño (cabecera, freno y 32 caracteres)
+        run: node pruebas/secreto.mjs
 
   punta-a-punta:
     name: Flask contra el Worker

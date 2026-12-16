@@ -210,7 +210,7 @@ assert.equal((await post("/api/avisos/baja", { endpoint: s2.endpoint, auth: s2.a
 console.log("baja: solo con la clave auth del navegador, y no desde otra web");
 
 // 9. el panel de visitas lo cuenta
-const v = await get(`/api/visitas?token=${token}`);
+const v = await (await fetch(W + "/api/visitas", { headers: { Authorization: `Bearer ${token}`, "CF-Connecting-IP": "10.76.0.1" } })).json();
 const total = llegados.size + deC.size;
 assert.deepEqual({ ...v.avisos }, { total: 2, con_equipos: 1, nuevas: 4, previo: total, final: 1, fallo: 0,
   caducado: 0, baja: 1 });

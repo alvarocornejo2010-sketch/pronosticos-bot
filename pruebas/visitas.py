@@ -8,6 +8,13 @@ import json, sys, urllib.error, urllib.request
 W, SECRETO = f"http://127.0.0.1:{sys.argv[1]}", sys.argv[2]
 NAVEGADOR = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
 get = lambda url: json.load(urllib.request.urlopen(url))
+# el secreto, en la cabecera (secreto.py prueba ?token=, el freno y lo demás)
+# Cada petición con el secreto, desde una IP distinta: el freno (5 por minuto e IP) no
+# es lo que se prueba aquí (eso es secreto.py).
+_ips = iter(range(1, 60000))
+def con_secreto(url):
+    n = next(_ips)
+    return urllib.request.Request(url, headers={"Authorization": f"Bearer {SECRETO}", "CF-Connecting-IP": f"10.71.{n // 250}.{n % 250 + 1}"})
 
 
 def mandar(cuerpo, ua=NAVEGADOR, origen=None, sitio=None):
@@ -28,7 +35,7 @@ def estado_http(url, metodo="GET"):
         return e.code
 
 
-resumen = lambda: get(W + f"/api/visitas?token={SECRETO}")
+resumen = lambda: json.load(urllib.request.urlopen(con_secreto(W + "/api/visitas")))
 
 r = resumen()
 assert r["semana"]["visitas"] == 0 and r["dias"][-1]["dia"] == r["hoy"] and len(r["dias"]) == 30, r["semana"]
@@ -103,8 +110,8 @@ assert resumen()["semana"]["visitas"] == antes["visitas"] + 3
 print("no cuentan: otra web, Googlebot, un navegador sin ventana, lo que no es una lista ni lo de más de 4 KB")
 
 assert estado_http(W + "/api/contar") == 405
-assert estado_http(W + "/api/visitas") == 403 and estado_http(W + "/visitas?token=otro_token_largo") == 403
-pan = urllib.request.urlopen(W + f"/visitas?token={SECRETO}")
+assert estado_http(W + "/api/visitas") == 401 and estado_http(W + "/visitas?token=otro_token_largo") == 403
+pan = urllib.request.urlopen(con_secreto(W + "/visitas"))
 html = pan.read().decode()
 csp = pan.headers["Content-Security-Policy"]
 assert pan.headers["Content-Type"].startswith("text/html") and pan.headers["X-Robots-Tag"] == "noindex"
@@ -112,7 +119,7 @@ assert "script-src" not in csp and "default-src 'none'" in csp, csp
 assert "<script" not in html and "Partidos más abiertos" in html and ">2<" in html and "Compartir, favoritos y app" in html
 assert "TypeError:812" in html and "Errores del navegador" in html
 assert "Equipos que más se abren" in html and de_liga["local"].replace("&", "&amp;") in html
-print("panel: con token, en HTML, sin JavaScript y fuera de Google")
+print("panel: con el secreto en la cabecera, en HTML, sin JavaScript y fuera de Google")
 
 # el tope del día: con MAX_VISITAS_DIA=60, unas pocas búsquedas lo alcanzan
 for _ in range(60):

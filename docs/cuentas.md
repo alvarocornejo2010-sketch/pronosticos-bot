@@ -141,7 +141,8 @@ es lo que pidió el dueño del proyecto; lo que cueste dinero (mandar correos) e
 - **El freno por IP** (oct 2026, `frenado` en `cuentas.js`): el binding `FRENO` de
   `wrangler.jsonc` (Rate Limiting de Workers) deja como mucho 5 por minuto desde una misma
   IP entre entrar, crear la cuenta y cambiar la contraseña, el correo o el usuario (y,
-  aparte, 5 calendarios nuevos por minuto); el sexto da 429 ("espera un minuto") antes de
+  aparte, 5 calendarios nuevos por minuto, y 5 peticiones con el `UPDATE_SECRET` a las
+  rutas del dueño, que frena antes de compararlo: ver "Seguridad" en `docs/seguridad.md`); el sexto da 429 ("espera un minuto") antes de
   tocar D1, así que no cuenta como intento ni para el bloqueo del usuario. Antes, un solo
   atacante gastaba en unos minutos los 3.000 intentos del día y nadie más podía entrar;
   ahora le harían falta 10 horas o muchas IP. No cuesta escrituras ni dinero: la IP es la

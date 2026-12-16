@@ -16,13 +16,38 @@ la cuenta; para que los siguientes no lo lleven: GitHub → Settings → Emails 
 - `FOOTBALL_DATA_TOKEN`: la clave de la API. Render → Environment y Cloudflare
   → Settings → Variables and Secrets (tipo Secret). Viaja en la cabecera
   `X-Auth-Token`, nunca en la URL, y no se escribe en ningún log.
-- `UPDATE_SECRET` (12 caracteres o más): protege `/actualizar` y `/validar` del Worker
-  (desde dic 2026 Flask ya no las tiene: ver "Arquitectura" en `docs/arquitectura.md`). Se
-  compara en tiempo constante (SHA-256 + `timingSafeEqual` en el Worker; en Flask era
-  `hmac.compare_digest` en bytes). Va en la URL (`?token=`), así que
-  queda en el historial del navegador y en los logs de Render y Cloudflare, que
-  solo ve el dueño de la cuenta: no pegar esa URL en ningún sitio público. Si
-  se filtra, se cambia en el panel de Cloudflare y listo (no hay nada más atado a él).
+- `UPDATE_SECRET` (**32 caracteres o más**, dic 2026): protege `/actualizar`, `/validar`,
+  `/visitas` y `/api/visitas` del Worker (Flask ya no las tiene desde dic 2026: ver
+  "Arquitectura" en `docs/arquitectura.md`). Lo lleva `worker/secreto.js`:
+  - **Viaja en la cabecera** `Authorization: Bearer <secreto>`, no en la URL:
+    `curl -H "Authorization: Bearer $UPDATE_SECRET" "https://pronosticos-bot.alvarocornejo2010.workers.dev/actualizar?forzar=1"`.
+    El panel `/visitas`, abierto sin nada, es una página con un campo de contraseña; su
+    script (`public/visitas-panel.js`, por la CSP: `script-src 'self'; connect-src 'self'`
+    solo en esa página) pide el panel con `fetch` y la cabecera y lo pinta. El secreto no
+    se guarda en ningún sitio (ni `localStorage`, ni cookie, ni la URL): al recargar, se
+    vuelve a pedir.
+  - **El freno por IP antes de comparar:** toda petición que trae un secreto pasa antes por
+    `frenado(env, request, "secreto")` (el binding `FRENO`, con su propio contador: ver "El
+    freno por IP" en `docs/cuentas.md`). La sexta en un minuto desde una IP da 429, aunque
+    traiga el secreto bueno, así que no se pueden probar secretos en bucle. Abrir la página
+    del campo no cuenta. Sin secreto, 401 con `WWW-Authenticate: Bearer`; con uno malo, 403.
+  - **32 caracteres o más:** con uno más corto (o sin él), las cuatro rutas dan 503 y dicen
+    dónde ponerlo. Uno al azar: `python -c "import secrets; print(secrets.token_urlsafe(32))"`
+    (43 caracteres), pegado en Cloudflare → Workers & Pages → pronosticos-bot → Settings →
+    Variables and Secrets, tipo Secret. **Cambiarlo ahí antes de fusionar esto**, o las
+    cuatro rutas se quedan en 503 hasta que se cambie.
+  - Se compara en tiempo constante (SHA-256 de los dos + `timingSafeEqual`; en Flask era
+    `hmac.compare_digest`).
+  - **`?token=` vale todavía, de transición:** la respuesta lleva un campo `aviso` (en el
+    panel, una franja) que dice que deje de usarse. Si llegan los dos, manda la cabecera. Se
+    quita en otra PR; hasta entonces, la URL con `?token=` queda en el historial del
+    navegador y en los Logs.
+  - **Los logs:** el Worker no escribe el secreto en ningún `console.*`. Los Logs de Workers
+    guardan solos la URL de cada petición (así que un `?token=` sale entero), pero según
+    Cloudflare tapan las cabeceras `Authorization` y `Cookie` (blog de Workers Logs; no
+    comprobado contra producción). `pruebas/secreto.py` mira el log de `wrangler dev`: el
+    secreto solo aparece en las URL con `?token=`.
+  - Si se filtra, se cambia en el panel de Cloudflare y listo (no hay nada más atado a él).
 - `TURNSTILE_SECRET`, solo en Cloudflare (tipo Secret, con `TURNSTILE_SITEKEY`,
   que es pública: ver "Cuentas" en `docs/cuentas.md`). Si se filtra, se rota en Cloudflare →
   Turnstile y se cambia en el panel.

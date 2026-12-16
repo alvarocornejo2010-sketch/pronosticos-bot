@@ -13,13 +13,13 @@ lo de las estrellas. La "clave" que manda la web es el PBKDF2 de la contraseña
 Se corre contra el Worker local de e2e.sh, arrancado con MAX_CUENTAS_DIA=4,
 MAX_INTENTOS_DIA=120, MAX_ESCRITURAS_CUENTAS_DIA=600 y el Turnstile de mentira de
 api_falsa.py (vale "ficha-buena...", una vez cada una).
-Uso: python pruebas/cuentas.py PUERTO_WORKER DIR_D1"""
+Uso: python pruebas/cuentas.py PUERTO_WORKER DIR_D1 UPDATE_SECRET"""
 import glob, hashlib, json, re, secrets, sqlite3, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from itertools import count
 
 W = f"http://127.0.0.1:{sys.argv[1]}"
-D1 = sys.argv[2]
+D1, SECRETO = sys.argv[2], sys.argv[3]
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36"
 PROPIA = {"Origin": "null", "Sec-Fetch-Site": "same-origin"}   # lo que manda la web (no-referrer)
 clave = lambda texto: hashlib.sha256(texto.encode()).hexdigest()   # como si fuera el PBKDF2 del navegador
@@ -350,7 +350,7 @@ print(f"tope de escrituras: tras {veces} estrellas, 429; borrar la cuenta, aun a
 db.close()
 
 # el panel de visitas las cuenta (creadas: también las borradas; la de la primera versión no pasó por crear)
-v = json.load(urllib.request.urlopen(W + "/api/visitas?token=secreto_de_prueba_123"))
+v = json.load(urllib.request.urlopen(urllib.request.Request(W + "/api/visitas", headers={"Authorization": f"Bearer {SECRETO}", "CF-Connecting-IP": "10.75.0.1"})))
 assert v["cuentas"] == {"total": 3, "creadas": 4, "activas": 3, "con_equipos": 1, "con_porra": 0, "porra_semana": 0, "con_apodo": 0, "con_usuario": 3, "con_correo": 2,
                         "intentos": 120}, v["cuentas"]
 print("panel de visitas: 4 creadas esta semana, 3 quedan, todas con usuario y 2 con correo; 120 intentos de entrar")

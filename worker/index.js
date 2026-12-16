@@ -7,10 +7,11 @@
 //   /api/registro     el registro en vivo: lo publicado contra lo que pasó
 //   /api/tabla/PD     la tabla de una liga y lo que le falta, para la proyección (tablas.js)
 //   /salud            estado de un vistazo
-//   /actualizar?token=...&forzar=1   rehacer la pasada sin esperar
-//   /validar?token=...[&temporada=N] lanzar el backtest
+//   /actualizar?forzar=1   rehacer la pasada sin esperar   } con el secreto en la cabecera
+//   /validar[?temporada=N] lanzar el backtest            } Authorization: Bearer (secreto.js)
 //   /api/contar       POST: los avisos de visita de la web (visitas.js)
-//   /visitas?token=...       el panel de visitas (y /api/visitas?token=..., en JSON)
+//   /visitas          el panel de visitas: pide el secreto en un campo y lo trae con fetch
+//                     (y /api/visitas, en JSON, con el secreto en la cabecera)
 //   /partido/123      la web con la tarjeta de ese partido para compartir (compartir.js)
 //   /robots.txt, /sitemap.xml   para los buscadores (buscadores.js)
 //   /api/cuenta[/...] las cuentas básicas: crear, entrar con el código, los equipos
@@ -41,7 +42,8 @@ import { SIN_EJECUTAR } from "./validacion.js";
 import { REGISTRO_VACIO } from "./registro.js";
 import { tick, tocaActualizar } from "./planificador.js";
 import { Reloj } from "./tiempo.js";
-import { contar, resumenVisitas, htmlVisitas } from "./visitas.js";
+import { contar, resumenVisitas, htmlVisitas, htmlEntradaVisitas } from "./visitas.js";
+import { exigirSecreto } from "./secreto.js";
 import { paginaPartido } from "./compartir.js";
 import { robots, sitemap } from "./buscadores.js";
 import { Cuentas, RUTAS_CUENTA } from "./cuentas.js";
@@ -89,27 +91,6 @@ const TABLA_PENDIENTE = { estado: "sin_datos", nota: "La tabla de esta liga se b
 const ESTADO_VACIO = { estado: "sin_datos", dias: [], total: 0, pendientes: 0, ultima_actualizacion: null,
   plataforma: "cloudflare" };
 
-// Compara en tiempo constante, como hmac.compare_digest: se comparan los hashes,
-// que siempre miden lo mismo. null = el secreto no está configurado.
-async function tokenValido(recibido, secreto) {
-  if (!secreto || secreto.length < 12) return null;
-  const cod = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", cod.encode(recibido || "")),
-    crypto.subtle.digest("SHA-256", cod.encode(secreto)),
-  ]);
-  return crypto.subtle.timingSafeEqual(a, b);
-}
-
-async function exigirToken(url, env) {
-  const ok = await tokenValido(url.searchParams.get("token"), env.UPDATE_SECRET);
-  if (ok === null) {
-    return json({ error: "falta el secreto UPDATE_SECRET (mínimo 12 caracteres) en Cloudflare: "
-      + "Workers & Pages → pronosticos-bot → Settings → Variables and Secrets" }, 503);
-  }
-  return ok ? null : json({ error: "token inválido" }, 403);
-}
-
 async function apiLigas(almacen) {
   const cache = await almacen.cargarCache(["priors", "ligas", "fuerzas"]);
   const priors = cache.seccion("priors");
@@ -146,54 +127,67 @@ async function apiLigas(almacen) {
   return salida;
 }
 
-async function actualizar(url, env, almacen) {
-  const no = await exigirToken(url, env);
+async function actualizar(request, url, env, almacen) {
+  const { no, aviso } = await exigirSecreto(request, url, env, json);
   if (no) return no;
+  const responder = (obj, status) => jsonConAviso(obj, aviso, status);
   // &forzar=1 rehace la pasada sin esperar los 25 minutos y vuelve a bajar los
   // calendarios ignorando la caché. La lanza el cron: un Worker no puede tener
   // una petición web abierta el minuto largo que dura una pasada.
   if (["1", "true", "si"].includes(url.searchParams.get("forzar"))) {
     await almacen.escribir([almacen.sentenciaDoc("pedido_forzar", { pedido: new Date().toISOString() })]);
-    return json({ mensaje: "actualización forzada: arranca en el próximo minuto" });
+    return responder({ mensaje: "actualización forzada: arranca en el próximo minuto" });
   }
   const aj = ajustes(env);
   const resumen = (await almacen.leerDoc("resumen")) || { estado: "sin_datos" };
   const ahora = Date.now();
   const motivo = tocaActualizar(resumen, aj, ahora);
-  if (motivo) return json({ mensaje: `actualización en marcha (${motivo}): el cron la sigue cada minuto` });
+  if (motivo) return responder({ mensaje: `actualización en marcha (${motivo}): el cron la sigue cada minuto` });
   const min = (ahora - Date.parse(resumen.ultima_actualizacion)) / 60000;
-  return json({ mensaje: `actualización reciente hace ${Math.trunc(min)} min. `
+  return responder({ mensaje: `actualización reciente hace ${Math.trunc(min)} min. `
     + `Espera ${Math.trunc(aj.minMinutosActualizacion - min)} min más para evitar gastar cuota de más.` });
 }
 
-async function validar(url, env, almacen) {
-  const no = await exigirToken(url, env);
+async function validar(request, url, env, almacen) {
+  const { no, aviso } = await exigirSecreto(request, url, env, json);
   if (no) return no;
+  const responder = (obj, status) => jsonConAviso(obj, aviso, status);
   const val = await almacen.leerDoc("validacion_resumen");
-  if (val && val.estado === "calculando") return json({ mensaje: "ya hay una validación en curso" });
+  if (val && val.estado === "calculando") return responder({ mensaje: "ya hay una validación en curso" });
   const t = url.searchParams.get("temporada");
   const temporada = t !== null && /^\d+$/.test(t) ? Number(t) : null;
   await almacen.escribir([almacen.sentenciaDoc("pedido_validar", { temporada })]);
-  return json({ mensaje: "validación iniciada: avanza una liga por minuto cuando la web está al día",
+  return responder({ mensaje: "validación iniciada: avanza una liga por minuto cuando la web está al día",
     consulta: "/api/validacion" });
 }
 
-// El panel de visitas va ya pintado, sin JavaScript: su CSP solo deja los estilos
-// en línea. noindex: no tiene que salir en Google.
-async function panelVisitas(url, env, almacen) {
-  const no = await exigirToken(url, env);
+// El panel de visitas. Sin secreto, una página con un campo de contraseña y su script
+// (public/visitas-panel.js), que pide el panel con el secreto en la cabecera y lo pinta:
+// nada lo guarda, al recargar se vuelve a pedir. Con secreto (la cabecera, o aún
+// ?token=), el panel ya pintado. Las dos, noindex y con su propia CSP.
+const CSP_PANEL = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; "
+  + "form-action 'none'; frame-ancestors 'none'";
+const CSP_ENTRADA = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; "
+  + "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const pagina = (html, csp) => new Response(html, { headers: { ...CABECERAS,
+  "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp, "X-Robots-Tag": "noindex" } });
+
+async function panelVisitas(request, url, env, almacen) {
+  if (!request.headers.has("Authorization") && !url.searchParams.has("token")) {
+    return pagina(htmlEntradaVisitas(), CSP_ENTRADA);
+  }
+  const { no, aviso } = await exigirSecreto(request, url, env, json);
   if (no) return no;
-  const html = htmlVisitas(await resumenVisitas(almacen, env));
-  return new Response(html, { headers: { ...CABECERAS, "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; "
-      + "form-action 'none'; frame-ancestors 'none'",
-    "X-Robots-Tag": "noindex" } });
+  return pagina(htmlVisitas(await resumenVisitas(almacen, env), aviso), CSP_PANEL);
 }
 
-async function apiVisitas(url, env, almacen) {
-  const no = await exigirToken(url, env);
-  return no || json(await resumenVisitas(almacen, env));
+async function apiVisitas(request, url, env, almacen) {
+  const { no, aviso } = await exigirSecreto(request, url, env, json);
+  return no || jsonConAviso(await resumenVisitas(almacen, env), aviso);
 }
+
+// Con el secreto en la URL, la respuesta lleva el aviso de que eso deja de valer.
+const jsonConAviso = (obj, aviso, status = 200) => json(aviso ? { aviso, ...obj } : obj, status);
 
 // Lo que mira la vigilancia (.github/workflows/vigilancia.yml): que la web se actualiza,
 // que las pasadas del cron no mueren (muertes: seguidas; muertes_hoy: en el día de Lima) y
@@ -231,11 +225,11 @@ export default {
       "/api/registro": async (almacen) =>
         condicional(request, (await almacen.leerDocTexto("registro_publico")) ?? JSON.stringify(REGISTRO_VACIO)),
       "/salud": async (almacen) => json(await salud(almacen, env)),
-      "/actualizar": (almacen) => actualizar(url, env, almacen),
-      "/validar": (almacen) => validar(url, env, almacen),
+      "/actualizar": (almacen) => actualizar(request, url, env, almacen),
+      "/validar": (almacen) => validar(request, url, env, almacen),
       "/api/contar": (almacen) => contar(request, env, almacen, CABECERAS),
-      "/api/visitas": (almacen) => apiVisitas(url, env, almacen),
-      "/visitas": (almacen) => panelVisitas(url, env, almacen),
+      "/api/visitas": (almacen) => apiVisitas(request, url, env, almacen),
+      "/visitas": (almacen) => panelVisitas(request, url, env, almacen),
       "/robots.txt": async () => texto(robots(url.origin), "text/plain; charset=utf-8"),
       "/sitemap.xml": async (almacen) => texto(await sitemap(almacen, url.origin, env), "application/xml; charset=utf-8"),
       "/api/resultados": async (almacen) => {

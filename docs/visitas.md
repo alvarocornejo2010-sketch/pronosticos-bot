@@ -4,8 +4,11 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
 
 Para saber cuánta gente entra, si vuelve y qué mira, sin cookies, sin guardar IPs
 y sin servicios de fuera (la CSP sigue igual). Lo cuenta `worker/visitas.js`; se
-ve en `/visitas?token=...` (el mismo `UPDATE_SECRET`), una página ya pintada por
-el Worker, sin JavaScript, con su propia CSP y `noindex`.
+ve en `/visitas`: una página con un campo de contraseña donde va el `UPDATE_SECRET`
+(viaja en la cabecera `Authorization`, no se guarda; ver "Seguridad" en
+`docs/seguridad.md`) y, al darlo, el panel ya pintado por el Worker, sin JavaScript
+propio, con su propia CSP y `noindex`. En JSON, `curl -H "Authorization: Bearer
+$UPDATE_SECRET" .../api/visitas`.
 
 - **La web avisa** (`app.js`, sección VISITAS) con una petición al entrar
   (`entrada`: nuevo, vuelve o repite, días desde la última visita, ancho de
