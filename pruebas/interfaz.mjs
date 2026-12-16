@@ -30,6 +30,7 @@ import { lunesDe, resumirSemana } from "../worker/resultados.js";
 
 const W = `http://127.0.0.1:${process.argv[2]}`;
 const API = `http://127.0.0.1:${process.argv[3]}`;   // su /push/... es el servicio de avisos de mentira (PUSH_PRUEBA)
+// process.argv[4]: UPDATE_SECRET, para el panel de visitas
 const AXE = fs.readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const FUENTES = process.env.FUENTES;
 const mapa = FUENTES ? Object.fromEntries(fs.readFileSync(path.join(FUENTES, "mapa.txt"), "utf8").trim().split("\n")
@@ -44,6 +45,10 @@ for (const d of estado.dias) for (const p of d.partidos) for (const e of [p.loca
 const FAVORITOS = [...veces.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([e]) => e);
 // un equipo de LaLiga para su página (tiene tabla, fuerza y forma)
 const EQUIPO = estado.dias.flatMap((d) => d.partidos).find((p) => p.liga_codigo === "PD").local_id;
+// su forma: sus últimos de liga, hasta 5. Cuántos lleva depende del calendario de mentira de
+// la hora (el 16 dic 2026 tocó uno con 3 y la prueba, que pedía siempre 5, falló sin motivo)
+const FORMA = (await (await fetch(W + "/api/equipo/" + EQUIPO)).json()).forma.length;
+if (FORMA < 1 || FORMA > 5) { console.error(`la API no da la forma del equipo ${EQUIPO} (${FORMA})`); process.exit(1); }
 // el historial de resultados, de mentira: los partidos de la semana con pronóstico, "terminados"
 const MARCADORES = [[2, 0], [1, 1], [0, 1], [3, 2], [0, 0], [1, 2], [4, 1]];
 const jugados = estado.dias.flatMap((d) => d.partidos.filter((p) => !p.pendiente).map((p) => ({ ...p, fecha: d.fecha })))
@@ -167,7 +172,8 @@ for (const [ancho, alto] of ANCHOS) {
     if (extra === "equipo") {
       // su ficha entera: la fuerza (de /api/equipo) y la proyección ya simulada
       await p.waitForFunction(() => document.querySelector(".eq-fuerza") && document.querySelector(".eq-proy b"), null, { timeout: 30000 });
-      if (await p.locator(".eq-forma li").count() !== 5) fallo(`${ancho}px: la página del equipo no trae su forma`);
+      const n = await p.locator(".eq-forma li").count();
+      if (n !== FORMA) fallo(`${ancho}px: la página del equipo no trae su forma (${n} de ${FORMA})`);
     }
     await p.evaluate(() => document.fonts.ready);
     if (extra === "claros" || extra === "renidos") {
@@ -449,8 +455,47 @@ for (const [ancho, alto] of ANCHOS) {
   for (const e of errores) fallo(`${ancho}px: error de JavaScript: ${e}`);
   await ctx.close();
 }
-await navegador.close();
 if (!previasVistas.includes(true)) fallo("ningún detalle abierto enseñó la previa (forma ni cara a cara)");
+// el panel de visitas (/visitas): pide el secreto en un campo y trae el panel con fetch,
+// con el secreto en la cabecera Authorization; no lo guarda en ningún sitio
+const SECRETO = process.argv[4];
+for (const [ancho, alto] of [[390, 844], [1440, 900]]) {
+  // una IP por ancho: el freno del secreto (5 por minuto e IP) se prueba en secreto.py
+  const ctx = await navegador.newContext({ viewport: { width: ancho, height: alto }, serviceWorkers: "block",
+    extraHTTPHeaders: { "CF-Connecting-IP": `10.77.0.${ancho % 250}` } });
+  const p = await ctx.newPage();
+  const errores = [];
+  p.on("pageerror", (e) => errores.push(e.message));
+  p.on("console", (m) => { if (m.type() === "error") errores.push(m.text()); });
+  let cabecera = null;
+  p.on("request", (r) => { if (r.url().endsWith("/visitas") && r.method() === "GET" && r.resourceType() === "fetch") cabecera = r.headers()["authorization"]; });
+  await p.goto(W + "/visitas");
+  await p.waitForSelector("#secreto");
+  if ((await p.evaluate(() => document.activeElement && document.activeElement.id)) !== "secreto") fallo(`${ancho}px, /visitas: el campo no tiene el foco`);
+  await p.evaluate(AXE);
+  const v = await p.evaluate(async () => (await axe.run(document, { resultTypes: ["violations"] })).violations
+    .map((x) => `${x.impact} ${x.id} (${x.nodes.length}): ${x.nodes[0].target.join(" ")}`));
+  for (const x of v) fallo(`${ancho}px, /visitas (el campo): accesibilidad ${x}`);
+  await p.fill("#secreto", "x".repeat(40));
+  await p.click("#entrada button");
+  await p.waitForFunction(() => document.getElementById("error").textContent.length > 0);
+  if (!(await p.textContent("#error")).includes("no es el secreto")) fallo(`${ancho}px, /visitas: un secreto malo no lo dice`);
+  await p.fill("#secreto", SECRETO);
+  await p.press("#secreto", "Enter");
+  await p.waitForSelector("text=Partidos más abiertos");
+  if (cabecera !== "Bearer " + SECRETO) fallo(`${ancho}px, /visitas: el secreto no viajó en la cabecera Authorization (${cabecera})`);
+  if (p.url() !== W + "/visitas") fallo(`${ancho}px, /visitas: la dirección cambió (${p.url()})`);
+  const guardado = await p.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie]);
+  if (guardado[0] || guardado[1] || guardado[2]) fallo(`${ancho}px, /visitas: se guardó algo en el navegador (${guardado})`);
+  if ((await ctx.cookies()).length) fallo(`${ancho}px, /visitas: quedó una cookie`);
+  if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) fallo(`${ancho}px, /visitas: el panel se sale de ancho`);
+  if (!(await p.evaluate(() => getComputedStyle(document.querySelector(".cifra")).borderRadius === "14px"))) fallo(`${ancho}px, /visitas: el panel sale sin sus estilos`);
+  // 403 del secreto malo: el navegador lo apunta en la consola, no es un fallo de la página
+  for (const e of errores.filter((e) => !/status of 403/.test(e))) fallo(`${ancho}px, /visitas: error ${e}`);
+  await ctx.close();
+}
+await navegador.close();
+
 console.log(`interfaz: ${VISTAS.length} vistas, el texto sin JavaScript de 4 páginas y la privacidad × ${ANCHOS.length} anchos,`
-  + ` axe en ${AXE_EN.size + 10}: ${fallos ? fallos + " fallos" : "todo bien"}`);
+  + ` el panel de visitas en 2, axe en ${AXE_EN.size + 12}: ${fallos ? fallos + " fallos" : "todo bien"}`);
 process.exit(fallos ? 1 : 0);

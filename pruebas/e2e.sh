@@ -59,6 +59,9 @@ python3 "$REPO/pruebas/api_falsa.py" "$P_API" > "$TMP/api.log" 2>&1 &
 API_PID=$!
 esperar "http://127.0.0.1:$P_API/__stats"
 
+# el secreto de las rutas del dueño (UPDATE_SECRET): 32 caracteres o más, como en producción
+SECRETO=secreto_de_prueba_de_32_caracteres_o_mas
+
 echo "== Flask"
 python3 "$REPO/pruebas/correr_flask.py" "$P_API" "$TMP/flask.json"
 curl -s "http://127.0.0.1:$P_API/__reset" > /dev/null
@@ -70,7 +73,7 @@ echo "== Worker"
 grep -c "✅" "$TMP/migraciones.log" | xargs -I{} echo "migraciones aplicadas a la D1 local: {}"
 (cd "$REPO" && WRANGLER_SEND_METRICS=false npx wrangler dev --test-scheduled --port "$P_W" --ip 127.0.0.1 --inspector-port "$P_INS" \
   --persist-to "$TMP/d1" \
-  --var FOOTBALL_DATA_TOKEN:token_falso_de_prueba --var UPDATE_SECRET:secreto_de_prueba_123 \
+  --var FOOTBALL_DATA_TOKEN:token_falso_de_prueba --var "UPDATE_SECRET:$SECRETO" \
   --var "API_BASE:http://127.0.0.1:$P_API/v4" --var PAUSA_ENTRE_REQUESTS:0 \
   --var MIN_MINUTOS_ACTUALIZACION:25 --var AUTO_VALIDAR:1 --var PRESUPUESTO_REQUESTS:6 \
   --var MAX_BYTES_PASADA:350000 --var MAX_CALCULOS_PASADA:40 --var MAX_VISITAS_DIA:60 \
@@ -136,7 +139,7 @@ echo "== Caducidad"
 python3 "$REPO/pruebas/caducidad.py" "$P_W" "$TMP/d1" | tail -3
 
 echo "== Calendario incompleto"
-python3 "$REPO/pruebas/calendario.py" "$P_W" "$P_API" secreto_de_prueba_123
+python3 "$REPO/pruebas/calendario.py" "$P_W" "$P_API" "$SECRETO"
 
 echo "== Compartir"
 python3 "$REPO/pruebas/compartir.py" "$P_W"
@@ -146,16 +149,19 @@ python3 "$REPO/pruebas/descubrir.py" "$P_W"
 (cd "$REPO" && python3 -c "import app; r = app.app.test_client().get('/privacidad'); assert r.status_code == 200 and 'Ley N.º 29733' in r.get_data(as_text=True) and \"script-src 'self'\" in r.headers['Content-Security-Policy'], r; print('Flask: /privacidad es la misma página, con la CSP de la web')")
 
 echo "== Visitas"
-python3 "$REPO/pruebas/visitas.py" "$P_W" secreto_de_prueba_123
+python3 "$REPO/pruebas/visitas.py" "$P_W" "$SECRETO"
+
+echo "== Secreto de las rutas del dueño"
+python3 "$REPO/pruebas/secreto.py" "$P_W" "$SECRETO" "$TMP/wrangler.log"
 
 echo "== Cuentas"
-python3 "$REPO/pruebas/cuentas.py" "$P_W" "$TMP/d1"
+python3 "$REPO/pruebas/cuentas.py" "$P_W" "$TMP/d1" "$SECRETO"
 
 echo "== Porra contra el modelo"
 python3 "$REPO/pruebas/porra.py" "$P_W" "$TMP/d1"
 
 echo "== Avisos de Mis equipos"
-node --no-warnings "$REPO/pruebas/avisos.mjs" "$P_W" "$P_INS" "$P_API" "$TMP/d1" "$TMP/wrangler.log" secreto_de_prueba_123 "$MAX_MS"
+node --no-warnings "$REPO/pruebas/avisos.mjs" "$P_W" "$P_INS" "$P_API" "$TMP/d1" "$TMP/wrangler.log" "$SECRETO" "$MAX_MS"
 (cd "$REPO" && python3 -c "import app; r = app.app.test_client().get('/api/avisos').get_json(); assert r == {'disponible': False}, r; print('Flask: /api/avisos responde disponible: false')")
 
 echo "== Página de cada equipo"
@@ -171,10 +177,10 @@ python3 "$REPO/pruebas/resultados.py" "$P_W" "$P_INS" "$TMP/d1" "$MAX_MS"
 (cd "$REPO" && python3 -c "import app; c = app.app.test_client(); r = c.get('/api/resultados').get_json(); assert r['estado'] == 'no_disponible', r; assert c.get('/resultados').status_code == 200 and c.get('/resultados/2026-10-26').status_code == 200; print('Flask: /api/resultados responde no_disponible y /resultados es la web')")
 
 echo "== Interfaz (Playwright)"
-node "$REPO/pruebas/interfaz.mjs" "$P_W" "$P_API"
+node "$REPO/pruebas/interfaz.mjs" "$P_W" "$P_API" "$SECRETO"
 
 echo "== Calendario de Mis equipos"
-python3 "$REPO/pruebas/ics.py" "$P_W" "$P_INS" "$TMP/d1" secreto_de_prueba_123 "$MAX_MS"
+python3 "$REPO/pruebas/ics.py" "$P_W" "$P_INS" "$TMP/d1" "$SECRETO" "$MAX_MS"
 (cd "$REPO" && python3 -c "import app; r = app.app.test_client().post('/api/calendario', json={}); assert r.status_code == 404 and r.get_json() == {'disponible': False}, r; print('Flask: /api/calendario no existe')")
 
 echo "== Limpieza del día"
@@ -184,5 +190,5 @@ echo "== IndexNow"
 python3 "$REPO/pruebas/indexnow.py" "$P_W" "$P_API" "$TMP/d1"
 
 echo "== Vigilancia (/salud)"
-python3 "$REPO/pruebas/salud.py" "$P_W" "$TMP/d1" secreto_de_prueba_123
+python3 "$REPO/pruebas/salud.py" "$P_W" "$TMP/d1" "$SECRETO"
 echo "e2e: OK"

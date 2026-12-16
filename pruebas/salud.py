@@ -6,6 +6,8 @@ lleva unas horas fallando se tolera; con más de un día, falla. Va la última d
 fuerza una actualización.
 Uso: python pruebas/salud.py PUERTO_WORKER DIR_D1 UPDATE_SECRET"""
 import glob, json, os, re, sqlite3, subprocess, sys, tempfile, textwrap, time, urllib.request
+
+_IPS = iter(range(1, 250))  # una IP por petición con el secreto: el freno se prueba en secreto.py
 from datetime import datetime, timedelta, timezone
 
 W, D1, SECRETO = f"http://127.0.0.1:{sys.argv[1]}", sys.argv[2], sys.argv[3]
@@ -44,7 +46,7 @@ db.execute("INSERT INTO candado (nombre, hasta, dueno) VALUES ('pasada', ?, 'mue
            "ON CONFLICT (nombre) DO UPDATE SET hasta = excluded.hasta, dueno = excluded.dueno",
            (int(time.time() * 1000) - 1000,))
 db.commit()
-pedir(f"/actualizar?token={SECRETO}&forzar=1")
+json.load(urllib.request.urlopen(urllib.request.Request(W + "/actualizar?forzar=1", headers={"Authorization": f"Bearer {SECRETO}", "CF-Connecting-IP": f"10.73.0.{next(_IPS)}"})))
 cron()
 s = pedir("/salud")
 assert s["muertes_hoy"] == 1 and s["muertes"] in (0, 1), s

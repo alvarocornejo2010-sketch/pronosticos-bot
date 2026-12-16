@@ -1,8 +1,9 @@
 // Visitas: cuánta gente entra, si vuelve y qué mira, sin cookies y sin guardar
 // nada de quién es quién. La web (app.js) manda sus avisos a /api/contar, una
 // petición al entrar y otra al irse, y aquí se suman por día de Lima en la tabla
-// visitas: una fila por contador (tipo, clave). /visitas?token=... los enseña
-// (y /api/visitas?token=..., en JSON). En Render no existe: /api/contar no hace nada.
+// visitas: una fila por contador (tipo, clave). /visitas los enseña, con el secreto
+// UPDATE_SECRET que pide en un campo (y /api/visitas, en JSON, con el secreto en la
+// cabecera Authorization: ver secreto.js). En Render no existe: /api/contar no hace nada.
 //
 // Lo que manda la web, en una lista:
 //   {t: "entrada", v: "nuevo"|"vuelve"|"repite", hace: días, d: "movil"|..., o: host}
@@ -339,7 +340,7 @@ function graficoHoras(horas) {
     + `<div class="grafico horas" role="img" aria-label="Visitas por hora del día">${cols}</div></section>`;
 }
 
-export function htmlVisitas(r) {
+export function htmlVisitas(r, aviso = null) {
   const s = r.semana, a = r.semana_anterior;
   const tabla = r.dias.slice().reverse().map((d) => `<tr><td>${diaSemana(d.dia)} ${fechaCorta(d.dia)}</td>`
     + `<td>${miles(d.visitantes)}</td><td>${miles(d.nuevos)}</td><td>${miles(d.vuelven)}</td>`
@@ -363,6 +364,7 @@ export function htmlVisitas(r) {
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Visitas · Pronósticos</title><style>${CSS}</style></head><body><main>
 <header><h1>Visitas</h1><p>Últimos 7 días, hasta hoy ${fechaCorta(r.hoy)} a las ${esc(r.hora)} (hora de Lima)</p></header>
+${aviso ? `<p class="aviso" role="alert">${esc(aviso)}</p>` : ""}
 ${tope}
 <div class="cifras">
 ${cifra("Visitantes", miles(s.visitantes), variacion(s.visitantes, a.visitantes))}
@@ -437,6 +439,38 @@ ${par(r.calendarios.usados, "los pidió algún calendario (Google, iPhone...) en
 
 // Oscuro, como la web, sin fuentes de fuera. El oro es la probabilidad en la web:
 // aquí las barras van en verde.
+// /visitas sin secreto: un campo de contraseña. Su script (public/visitas-panel.js) pide
+// el panel con el secreto en la cabecera Authorization y lo pinta en esta misma página;
+// no lo guarda en ningún sitio. Sin JavaScript no hay panel (lo dice el <noscript>).
+export function htmlEntradaVisitas() {
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Visitas · Pronósticos</title><style>${CSS}${CSS_ENTRADA}</style>
+<script src="/visitas-panel.js" defer></script></head><body><main>
+<header><h1>Visitas</h1><p>Para ver el panel, escribe el secreto UPDATE_SECRET.</p></header>
+<form id="entrada" class="tablero entrada" autocomplete="off">
+<label for="secreto">Secreto</label>
+<input id="secreto" name="secreto" type="password" autocomplete="current-password" required minlength="32" spellcheck="false">
+<button type="submit">Ver el panel</button>
+<p id="error" class="nota" role="alert" aria-live="polite"></p>
+</form>
+<noscript><p class="aviso">El panel necesita JavaScript.</p></noscript>
+<p class="nota">El secreto viaja en la cabecera Authorization, no en la dirección, y no se guarda:
+al recargar, se vuelve a pedir.</p>
+</main></body></html>`;
+}
+
+const CSS_ENTRADA = `
+.entrada { display: grid; gap: 8px; max-width: 420px; }
+.entrada label { color: var(--tinta-2); font-size: .85rem; }
+.entrada input, .entrada button { font: inherit; padding: 10px 12px; border-radius: 10px; min-width: 0; }
+.entrada input { background: var(--fondo); color: var(--tinta); border: 1px solid var(--tinta-3); }
+.entrada button { background: var(--vuelven); color: var(--fondo); border: 0; font-weight: 700; cursor: pointer; }
+.entrada button:disabled { opacity: .6; cursor: wait; }
+.entrada input:focus-visible, .entrada button:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+#error:not(:empty) { color: var(--tinta); border-left: 3px solid var(--aviso); padding-left: 8px; }
+`;
+
 const CSS = `
 :root { --fondo: #070d0a; --panel: #111a15; --linea: #1f2b25; --tinta: #f4f7f5; --tinta-2: #b8c5bd;
   --tinta-3: #87968c; --nuevos: #4f8a72; --vuelven: #a6e3c9; --aviso: #e5484d; color-scheme: dark; }

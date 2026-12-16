@@ -39,7 +39,7 @@ daba de +0.7 % (Championship) a +12.0 % (Primeira).
 
 `validacion.py` corre ese mismo backtest walk-forward con el modelo que se publica
 (`validacion.correr_validacion()`, resultado en `validacion.json`, que sirve `/api/validacion`;
-en Cloudflare lo hace `worker/validacion.js`, lanzado por su cron o por `/validar?token=...`): importa
+en Cloudflare lo hace `worker/validacion.js`, lanzado por su cron o por `/validar` (con el secreto en la cabecera)): importa
 `ajustar_fuerzas`, `calcular_xg_partido`, `calcular_poisson` y
 `mercados_de_goles` de `modelo` (y las descargas, de `datos`) en vez de reimplementarlos, para no validar una
 copia desincronizada del modelo desplegado. Recorre la temporada día a día: las

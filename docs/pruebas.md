@@ -23,7 +23,9 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
     avisos: su texto, adónde llevan y la pestaña que abren) y `node pruebas/push.mjs`
     (el cifrado de los avisos contra el ejemplo de RFC 8291, la firma VAPID, la hora
     de cada aviso y qué servicios se aceptan) y `node pruebas/salud.mjs` (desde cuándo falla
-    un CSV de tiros, para la vigilancia). `paginas.mjs` mira también los datos estructurados
+    un CSV de tiros, para la vigilancia) y `node pruebas/secreto.mjs` (el `UPDATE_SECRET`:
+    de la cabecera antes que de `?token=`, el freno antes de comparar, 32 caracteres o más y
+    el aviso de `?token=`). `paginas.mjs` mira también los datos estructurados
     de un partido: sus equipos, su liga y su camino, y que un nombre no puede cerrar la
     etiqueta.
   - **Flask contra el Worker**: antes de nada, los tipos (ver "Tipos" abajo): `npx wrangler
@@ -106,7 +108,12 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
     partido que terminó) y directo al que aceptó, nada antes de 3 horas, y si no acepta ninguno,
     otra vez pasadas 6, empezando por el que aceptó la última vez (`indexnow.py`). Que la
     vigilancia pasa con la web sana y falla cuando debe (`salud.py`, la última: fuerza una
-    actualización; ver `vigilancia.yml` más abajo). Y la
+    actualización; ver `vigilancia.yml` más abajo). Que las rutas del dueño (`/actualizar`,
+    `/validar`, `/visitas`, `/api/visitas`) piden el secreto en `Authorization: Bearer`,
+    dan 401, 403 o 429 cuando toca (la sexta en un minuto desde una IP, aunque traiga el
+    bueno), que `?token=` vale con su `aviso`, que la página del campo trae su CSP y su
+    script, y que el secreto no sale en el log de `wrangler dev` fuera de las URL con
+    `?token=` (`secreto.py`; el e2e usa un secreto de 32 caracteres). Y la
     interfaz en un navegador de verdad (`interfaz.mjs`,
     Playwright): 14 vistas (semana, día, liga, por claros y por reñidos, búsqueda,
     Mis equipos, el detalle abierto, el de un partido de Mis equipos, la tabla con su
@@ -124,7 +131,9 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
     tablero en Panorama, y con ella, Compartir en Tu porra), una casilla de cada tramo
     de la rampa (el contraste, con axe en 390 y 1440), los nombres del detalle enlazando con
     la página de su equipo, el texto sin JavaScript de la portada, un partido, un equipo y una
-    liga en los 7 anchos (con axe en 390 y 1440) y que la web lo cambia por lo suyo, y axe-core sin nada en la semana,
+    liga en los 7 anchos (con axe en 390 y 1440) y que la web lo cambia por lo suyo, el panel
+    de visitas en 390 y 1440 (el campo, con axe; un secreto malo da error; con el bueno sale
+    el panel, que se pidió con la cabecera, sin tocar la URL, `localStorage` ni cookies), y axe-core sin nada en la semana,
     Mis equipos, los dos detalles, la tabla, la página de un equipo y el historial, en el móvil y en escritorio. Es lo que en oct
     2026 encontró la fecha bajo el escudo y "Seguir" cortado en el móvil. El job
     instala Chromium (`npx playwright install --with-deps chromium`) y corre en

@@ -57,13 +57,14 @@ suspendería a ambos.
 cada liga, con cuántos partidos de hasta tres temporadas se ajustaron sus fuerzas
 (`partidos_fuerzas`) y, en las 8 con tiros a puerta, con cuántos de ellos con tiros, el
 exponente de sus fuerzas y si falló la última descarga del CSV), `/salud` (en Cloudflare, también las
-pasadas muertas y los CSV de tiros que fallan: ver "Pruebas automáticas" en `docs/pruebas.md`, `vigilancia.yml`), `/actualizar?token=...&forzar=1`
-y `/validar?token=...[&temporada=N]` (lanza el backtest; los dos, solo en Cloudflare desde
-dic 2026), `/api/validacion` (su
+pasadas muertas y los CSV de tiros que fallan: ver "Pruebas automáticas" en `docs/pruebas.md`, `vigilancia.yml`), `/actualizar?forzar=1`
+y `/validar[?temporada=N]` (lanza el backtest; los dos, solo en Cloudflare desde
+dic 2026; con el `UPDATE_SECRET` en la cabecera `Authorization: Bearer`, ver
+"Seguridad" en `docs/seguridad.md`), `/api/validacion` (su
 resultado), `/api/registro` (el registro en vivo; en Render responde
 `no_disponible`) y `/api/contar` (POST: los avisos de visita de la web; en Render
-no hace nada). Solo en Cloudflare: `/visitas?token=...`, el panel de visitas, y
-`/api/visitas?token=...`, lo mismo en JSON (ver "Visitas" en `docs/visitas.md`). Y `/partido/123`, la
+no hace nada). Solo en Cloudflare: `/visitas`, el panel de visitas (pide el secreto en un campo), y
+`/api/visitas`, lo mismo en JSON (ver "Visitas" en `docs/visitas.md`). Y `/partido/123`, la
 web con la tarjeta de ese partido para compartir (en Render, la web sin tarjeta;
 ver "Compartir y favoritos" en `docs/compartir.md`), y `/robots.txt` y `/sitemap.xml` para los buscadores
 (ver "Instalable y buscadores" en `docs/buscadores.md`). Y las cuentas: `/api/cuenta` (la de la sesión;
