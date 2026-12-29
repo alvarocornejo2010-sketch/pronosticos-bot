@@ -17,7 +17,7 @@ PROPIA = {"Origin": "null", "Sec-Fetch-Site": "same-origin"}   # lo que manda la
 def pedir(ruta, cuerpo=None, sesion=None, cabeceras=PROPIA):
     cab = {"Content-Type": "application/json", **cabeceras}
     if sesion:
-        cab["Cookie"] = f"sesion={sesion}"
+        cab["Cookie"] = f"__Host-sesion={sesion}"
     datos = None if cuerpo is None else json.dumps(cuerpo).encode()
     req = urllib.request.Request(W + ruta, data=datos, headers=cab, method="POST" if datos is not None else "GET")
     try:
@@ -175,7 +175,7 @@ assert f"<loc>{W}/porra</loc>" in urllib.request.urlopen(W + "/sitemap.xml").rea
 print("/porra: su tarjeta, su texto con la clasificación y en el sitemap")
 
 # la descarga de datos lo trae; borrar la cuenta lo borra
-req = urllib.request.Request(W + "/api/cuenta/datos", headers={"Cookie": f"sesion={token}"})
+req = urllib.request.Request(W + "/api/cuenta/datos", headers={"Cookie": f"__Host-sesion={token}"})
 datos = json.loads(urllib.request.urlopen(req).read())
 assert [(q["partido"], q["eligio"]) for q in datos["porra"]] == [(p1["id"], "2")], datos["porra"]
 assert datos["apodo"]["apodo"] == "Pepe Gol", datos["apodo"]

@@ -82,8 +82,15 @@ es lo que pidió el dueño del proyecto; lo que cueste dinero (mandar correos) e
   lleva: lo frenan el bloqueo y el tope de intentos. La web va con `Referrer-Policy:
   no-referrer`; si con la clave de verdad Turnstile diera el error 110200 ("dominio no
   autorizado") con el dominio bien puesto, probar con `strict-origin`.
-- **La sesión** es una cookie `sesion` (HttpOnly, Secure, SameSite=Lax; 180 días
-  que se renuevan al usarla) con un token al azar; en D1 solo va su SHA-256.
+- **La sesión** es una cookie `__Host-sesion` (HttpOnly, Secure, SameSite=Lax, Path=/ y sin
+  Domain; 180 días que se renuevan al usarla) con un token al azar; en D1 solo va su SHA-256.
+  El prefijo `__Host-` (dic 2026) hace que el navegador solo la acepte así, de modo que otro
+  Worker de `*.workers.dev`, o un subdominio si un día hay dominio propio, no puede ponerla ni
+  pisarla. **La de antes, `sesion`, sigue valiendo hasta el 27 jun 2027** (180 días, lo que
+  dura una sesión): `galletaDe` lee primero la nueva y, si no llega, la vieja; `GET
+  /api/cuenta` (lo pide la web al abrirse) la cambia por la nueva con el mismo token, y cada
+  `Set-Cookie` de la sesión manda además el que borra la vieja. Nadie tiene que volver a
+  entrar. Pasada esa fecha, se quita (ver `docs/pendiente.md`).
   Cambiar la contraseña cierra las sesiones de los demás aparatos. Cada cuenta
   guarda sus 20 sesiones más recientes. Una de 180 días sin usarse se borra al intentar
   usarla y, si nadie lo intenta, en la limpieza del día (`limpieza.js`): una vez al día,
