@@ -635,7 +635,8 @@ def main():
             print("       por campo:", dict(sorted(grupos.items(), key=lambda x: -x[1])[:6]))
 
     # La web lleva las mismas cabeceras en los dos sitios: las de app.py y las de
-    # public/_headers (Cloudflare). Una CSP distinta rompería la web solo en uno.
+    # public/_headers (Cloudflare). Una CSP distinta rompería la web solo en uno. La
+    # Permissions-Policy, también en el Worker (PERMISOS de worker/index.js).
     reglas = {}
     with open(os.path.join(AQUI, "public", "_headers"), encoding="utf-8") as f:
         lineas = f.read().splitlines()
@@ -645,7 +646,10 @@ def main():
             reglas[nombre] = valor.strip()
     ok = (reglas.get("Content-Security-Policy") == app.CSP_WEB
           and reglas.get("Strict-Transport-Security") == "max-age=31536000"
-          and reglas.get("Cache-Control") == "no-store, must-revalidate")
+          and reglas.get("Cache-Control") == "no-store, must-revalidate"
+          and reglas.get("Permissions-Policy") == app.PERMISOS
+          and reglas.get("Cross-Origin-Opener-Policy") == "same-origin"
+          and f'"{app.PERMISOS}"' in open(os.path.join(AQUI, "worker", "index.js"), encoding="utf-8").read())
     fallos += not ok
     print(f"{'OK  ' if ok else 'MAL '} cabeceras   public/_headers {'=' if ok else '!='} app.py")
     print("\nParidad: " + ("todo igual." if not fallos else f"{fallos} partes con diferencias."))

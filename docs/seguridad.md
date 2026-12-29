@@ -58,7 +58,12 @@ la cuenta; para que los siguientes no lo lleven: GitHub → Settings → Emails 
 
 **Cabeceras** (las mismas en `app.py` y `public/_headers`; `test_paridad.py`
 comprueba que coinciden): `nosniff`, `X-Frame-Options: DENY`, `no-referrer`,
-`no-store`, HSTS de un año y una **CSP** que solo deja cargar el JS de la propia
+`no-store`, HSTS de un año, `Permissions-Policy` que apaga lo que la web no usa (cámara,
+micrófono, ubicación, pagos, USB, sensores, captura de pantalla, MIDI, HID, serie, XR, Topics;
+dic 2026; compartir, copiar, los avisos y la instalación como app no dependen de ella, y se dejan
+fuera `autoplay`, `fullscreen` y los Private State Tokens, que puede pedir el recuadro de
+Turnstile), `Cross-Origin-Opener-Policy: same-origin` (ninguna ventana de otra web abierta desde
+aquí, ni la que abra esta, toca la página) y una **CSP** que solo deja cargar el JS de la propia
 web (`script-src 'self'`, nada en línea), sus estilos (`style-src-elem 'self'` y Google Fonts:
 ningún `<style>` en línea, desde dic 2026 el CSS va en `public/estilos.css` y
 `public/privacidad.css`; `style-src-attr 'unsafe-inline'`, porque la web pinta atributos
@@ -70,7 +75,11 @@ de antes de la 15.4, usa `style-src`, que sigue con `'unsafe-inline'`), las fuen
 bloquea y la web pinta el monograma. Probado en Chromium en los dos sitios: la web pinta igual, sin
 violaciones, y un `<img onerror=...>` inyectado a mano no se ejecuta, ni se aplica un `<style>`
 inyectado (dic 2026). Las
-respuestas JSON llevan `default-src 'none'`.
+respuestas JSON llevan `default-src 'none'`, la misma `Permissions-Policy` y COOP (`PERMISOS` y
+`CABECERAS` en `worker/index.js`; `test_paridad.py` mira que `PERMISOS` sea la de `app.py`) y
+además `Cross-Origin-Resource-Policy: same-origin`: otra web no puede cargarlas con `<img>` o
+`<script>`. La cookie de sesión se llama `__Host-sesion` desde dic 2026 (ver "Cuentas" en
+`docs/cuentas.md`).
 
 **Lo demás, revisado y bien:** todo lo que llega de la API pasa por `esc()`
 antes del DOM (también los textos de error); las consultas a D1 van todas con

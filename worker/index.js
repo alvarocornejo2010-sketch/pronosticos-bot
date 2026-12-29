@@ -56,6 +56,10 @@ import { paginaLiga } from "./ligas.js";
 import { apiResultados, paginaResultados } from "./resultados.js";
 import { apiClasificacion, paginaPorra } from "./porra.js";
 
+// Lo que la web no usa, en una línea: la misma que public/_headers y app.py (test_paridad.py).
+const PERMISOS =
+  "accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=(), browsing-topics=()";
+
 // Las mismas cabeceras que pone app.py a sus respuestas JSON (la web y app.js
 // llevan las suyas en public/_headers). no-store: el JSON cambia cada pocos
 // segundos, y la web tiene que verse nueva justo después de un despliegue.
@@ -66,6 +70,11 @@ const CABECERAS = {
   "Cache-Control": "no-store, must-revalidate",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
   "Strict-Transport-Security": "max-age=31536000",
+  // Las mismas que la web (public/_headers): sirven en las páginas que pinta el Worker (el
+  // panel de visitas). Y CORP: otra web no puede cargar estas respuestas con <img>, <script>...
+  "Permissions-Policy": PERMISOS,
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
 };
 
 const respuesta = (texto, status = 200) => new Response(texto, {

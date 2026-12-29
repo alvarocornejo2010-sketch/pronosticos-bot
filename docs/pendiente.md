@@ -7,6 +7,12 @@ Parte del contexto de `pronosticos-bot`; el índice está en `CLAUDE.md`.
   con un aviso para no dejar fuera al dueño. En otra PR, cuando ya no se use: `secretoDe` en
   `worker/secreto.js` deja de leer la URL, y fuera `AVISO_URL` y sus pruebas.
 
+- **Quitar la cookie vieja `sesion`** (a partir del 27 jun 2027, ver "Cuentas" en
+  `docs/cuentas.md`): la sesión va en `__Host-sesion` desde dic 2026 y la vieja sigue valiendo
+  180 días para no echar a nadie. Pasado eso: en `worker/cuentas.js`, `galletaDe` deja de leer
+  `sesion`, fuera `COOKIE_VIEJA`, `BORRAR_VIEJA` y `vieja` de `Sesion`; la prueba de la cookie
+  vieja de `pruebas/cuentas.py`; y la frase de `/privacidad` (con su fecha).
+
 - **El Elo de clubelo.com, mezclado con el modelo** (medido en nov 2026, ver "El modelo" en `docs/modelo.md`,
   lo probado para el modelo 7): es lo que más acierto queda por ganar sin copiar a las casas,
   unos 0.2 puntos de skill del 1X2 (-0.0013 de Brier en la prueba, -5.5 se), en todas las ligas.

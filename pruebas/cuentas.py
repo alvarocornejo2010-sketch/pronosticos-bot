@@ -27,11 +27,11 @@ FICHAS = count()   # Turnstile: una ficha nueva para cada cuenta que se crea
 IPS = count(1)     # cada petición, desde su IP (como gente distinta): el freno por IP va aparte
 
 
-def pedir(ruta, cuerpo=None, sesion=None, cabeceras=PROPIA, tipo="application/json", metodo=None, ip=None):
+def pedir(ruta, cuerpo=None, sesion=None, cabeceras=PROPIA, tipo="application/json", metodo=None, ip=None, galleta="__Host-sesion"):
     n = next(IPS)
     cab = {"User-Agent": UA, "CF-Connecting-IP": ip or f"10.9.{n // 250}.{n % 250 + 1}", **cabeceras}
     if sesion:
-        cab["Cookie"] = f"sesion={sesion}"
+        cab["Cookie"] = f"{galleta}={sesion}"
     datos = None
     if ruta == "/api/cuenta/crear" and isinstance(cuerpo, dict) and "turnstile" not in cuerpo:
         cuerpo = {**cuerpo, "turnstile": f"ficha-buena-{next(FICHAS)}"}
@@ -53,7 +53,7 @@ def pedir(ruta, cuerpo=None, sesion=None, cabeceras=PROPIA, tipo="application/js
 
 
 def token(galleta):
-    m = re.match(r"sesion=([A-Za-z0-9_-]{43});", galleta or "")
+    m = re.match(r"__Host-sesion=([A-Za-z0-9_-]{43});", galleta or "")
     assert m, galleta
     return m.group(1)
 
@@ -75,6 +75,7 @@ st, c, g, _ = pedir("/api/cuenta/crear", {"usuario": " Alvaro.C ", "clave": clav
 assert st == 200, (st, c)
 for parte in ("Path=/", "Max-Age=15552000", "HttpOnly", "Secure", "SameSite=Lax"):
     assert parte in g, g
+assert "Domain" not in g, g   # __Host-: sin Domain, o el navegador la rechaza
 a = token(g)
 cuenta = c["cuenta"]
 assert cuenta["usuario"] == "alvaro.c" and cuenta["equipos"] == ["Arsenal FC", "Real Madrid CF"], cuenta
@@ -265,6 +266,19 @@ st, c, _, _ = pedir("/api/cuenta/correo", {"correo": "ana@nuevo.pe", "clave_corr
 assert st == 200 and c["cuenta"]["correo"] == "ana@nuevo.pe", (st, c)
 assert pedir("/api/cuenta/correo", {"correo": "ana@nuevo.pe", "clave_correo": kc3, "actual": clave("vieja-1")}, viejo_token)[0] == 409
 print("cambiar o quitar el correo: con la contraseña; la contraseña nueva vale con el usuario y con el correo")
+
+# la cookie de antes ("sesion", hasta jun 2027): sigue valiendo, y GET /api/cuenta la cambia
+# por __Host-sesion con el mismo token y borra la vieja; las demás rutas la aceptan tal cual
+st, c, g, cab = pedir("/api/cuenta", sesion=tercera, galleta="sesion")
+assert st == 200 and c["cuenta"] is not None and token(g) == tercera, (st, c, g)
+galletas = cab.get_all("Set-Cookie")
+assert len(galletas) == 2 and galletas[1].startswith("sesion=;") and "Max-Age=0" in galletas[1], galletas
+assert pedir("/api/cuenta/porra", sesion=tercera, galleta="sesion")[0] == 200
+st, c, g, _ = pedir("/api/cuenta", sesion=tercera)   # con la nueva y del mismo día: nada que cambiar
+assert c["cuenta"] is not None and g is None, (c, g)
+st, c, g, _ = pedir("/api/cuenta", sesion="x" * 43, galleta="sesion")   # una vieja que no vale: se borran las dos
+assert c["cuenta"] is None and "Max-Age=0" in g, (c, g)
+print("la cookie de antes: vale, y /api/cuenta la cambia por __Host-sesion sin pedir entrar otra vez")
 
 # cerrar sesión: en este aparato, y luego en todos
 st, c, g, _ = pedir("/api/cuenta/salir", {"todas": False}, tercera)

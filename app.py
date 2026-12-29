@@ -40,6 +40,11 @@ CSP_WEB = ("default-src 'none'; script-src 'self' https://challenges.cloudflare.
            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 # El JSON no carga nada.
 CSP_API = "default-src 'none'; frame-ancestors 'none'"
+# Lo que la web no usa (cámara, micrófono, ubicación, pagos, USB...): apagado. Compartir,
+# copiar, los avisos y la instalación como app no dependen de esto. La misma en
+# public/_headers y en worker/index.js (PERMISOS).
+PERMISOS = ("accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=("
+            "), idle-detection=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=(), browsing-topics=()")
 
 
 @app.after_request
@@ -54,6 +59,12 @@ def agregar_headers_seguridad(response):
     response.headers["Content-Security-Policy"] = CSP_WEB if web else CSP_API
     # Solo por HTTPS (Render ya redirige el HTTP; esto evita hasta el primer salto).
     response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    response.headers["Permissions-Policy"] = PERMISOS
+    # Ninguna ventana de otra web abierta desde aquí (ni la que abra esta) toca la página.
+    response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    # El JSON solo lo lee la propia web: otra no lo puede cargar con <img>, <script>...
+    if not web:
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     # Esto es un panel en vivo: cachear el HTML solo consigue que después de un
     # deploy sigas viendo la interfaz anterior hasta que hagas Ctrl+F5. Y el JSON
     # de /api/estado cambia cada pocos segundos, así que cachearlo es peor aún.

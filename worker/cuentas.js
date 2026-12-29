@@ -37,14 +37,22 @@ const MAX_CUERPO = 8192;
 const MAX_SESIONES = 20;                              // por cuenta: las más viejas se van
 const MAX_FALLOS = 10;                                // contraseñas mal seguidas...
 const BLOQUEO_MS = 15 * 60000;                        // ...y ese usuario espera esto
-const COOKIE = "sesion";
+// La cookie de la sesión. Desde dic 2026 se llama __Host-sesion: con ese prefijo el navegador
+// solo la acepta con Secure, Path=/ y sin Domain, así que otro Worker de *.workers.dev (o
+// un subdominio, si un día hay dominio propio) no puede ponerla ni pisarla. La de antes,
+// "sesion" (COOKIE_VIEJA), sigue valiendo hasta el 27 jun 2027 (180 días, lo que dura una
+// sesión): GET /api/cuenta la cambia por la nueva y cada Set-Cookie de la sesión borra la
+// vieja, así que nadie tiene que volver a entrar. Después, fuera (docs/pendiente.md).
+const COOKIE = "__Host-sesion";
+const COOKIE_VIEJA = "sesion";
 
 // Tipos (JSDoc, para `npx tsc`; ver jsconfig.json).
 /** El cuerpo JSON de una petición (cuerpoJson): lo que mande el navegador, sin comprobar. @typedef {Record<string, any>} Cuerpo */
 /**
  * La sesión de la cookie (sesion()): token y su hash, la cuenta y lo que se enseña de ella.
+ * vieja: llegó en la cookie de antes ("sesion"), que hay que cambiar por la nueva.
  * @typedef {{ token: string, hash: string, cuenta: string, vista: number, creada: number,
- *   usuario: string | null, correo: string | null }} Sesion
+ *   usuario: string | null, correo: string | null, vieja: boolean }} Sesion
  */
 /**
  * Lo que da intento(): la fila del usuario (INTENTO), si se puede comparar la contraseña, o solo
@@ -117,14 +125,22 @@ function iguales(a, b) {
   return x.length === y.length && crypto.subtle.timingSafeEqual(x, y);
 }
 
-/** @param {Request} request */
-function tokenDe(request) {
-  const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)sesion=([A-Za-z0-9_-]{43})(?:;|$)/);
-  return m ? m[1] : null;
+// El token de la cookie: el de la nueva, y si no llega, el de la vieja (vieja: true).
+/** @param {Request} request @returns {{ token: string, vieja: boolean } | null} */
+function galletaDe(request) {
+  const c = request.headers.get("Cookie") || "";
+  const nueva = c.match(/(?:^|;\s*)__Host-sesion=([A-Za-z0-9_-]{43})(?:;|$)/);
+  if (nueva) return { token: nueva[1], vieja: false };
+  const vieja = c.match(/(?:^|;\s*)sesion=([A-Za-z0-9_-]{43})(?:;|$)/);
+  return vieja ? { token: vieja[1], vieja: true } : null;
 }
-/** @type {(token: string, segundos: number) => string} */
+/** @param {Request} request */
+const tokenDe = (request) => galletaDe(request)?.token ?? null;
+// Dos Set-Cookie: la sesión (o borrarla, con Max-Age=0) y, siempre, borrar la vieja.
+const BORRAR_VIEJA = `${COOKIE_VIEJA}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+/** @type {(token: string, segundos: number) => string[]} */
 const cookie = (token, segundos) =>
-  `${COOKIE}=${token}; Path=/; Max-Age=${segundos}; HttpOnly; Secure; SameSite=Lax`;
+  [`${COOKIE}=${token}; Path=/; Max-Age=${segundos}; HttpOnly; Secure; SameSite=Lax`, BORRAR_VIEJA];
 const COOKIE_FUERA = cookie("", 0);
 
 // Solo la propia web (también /api/contar, en visitas.js): con Referrer-Policy:
@@ -305,10 +321,15 @@ export class Cuentas {
     return f.bloqueado > this.ahora ? this.bloqueo(f.bloqueado) : this.error(texto, status);
   }
 
-  /** @param {unknown} obj @param {number} [status] @param {Record<string, string>} [extra] cabeceras */
+  // extra: más cabeceras; una lista (Set-Cookie) va como una cabecera por elemento.
+  /** @param {unknown} obj @param {number} [status] @param {Record<string, string | string[]>} [extra] cabeceras */
   json(obj, status = 200, extra = {}) {
-    return new Response(JSON.stringify(obj), { status,
-      headers: { ...this.cabeceras, "Content-Type": "application/json; charset=utf-8", ...extra } });
+    const headers = new Headers({ ...this.cabeceras, "Content-Type": "application/json; charset=utf-8" });
+    for (const [nombre, valor] of Object.entries(extra)) {
+      if (Array.isArray(valor)) valor.forEach((v) => headers.append(nombre, v));
+      else headers.set(nombre, valor);
+    }
+    return new Response(JSON.stringify(obj), { status, headers });
   }
   /** @param {string} texto @param {number} status */
   error(texto, status) { return this.json({ error: texto }, status); }
@@ -320,8 +341,9 @@ export class Cuentas {
   // La sesión de la cookie, si existe y no ha caducado (180 días sin usarse).
   /** @returns {Promise<Sesion | null>} */
   async sesion() {
-    const token = tokenDe(this.request);
-    if (!token) return null;
+    const galleta = galletaDe(this.request);
+    if (!galleta) return null;
+    const { token, vieja } = galleta;
     const hash = await sha256(token);
     const f = /** @type {{ cuenta: string, vista: number, creada: number, usuario: string | null, correo: string | null } | null} */ (await this.almacen.consultar(() => this.db.prepare(
       `SELECT s.cuenta, s.vista, c.creada, u.usuario, e.correo FROM sesiones s JOIN cuentas c ON c.id = s.cuenta
@@ -333,7 +355,7 @@ export class Cuentas {
       return null;
     }
     return { token, hash, cuenta: f.cuenta, vista: f.vista, creada: f.creada, usuario: f.usuario ?? null,
-      correo: f.correo ?? null };
+      correo: f.correo ?? null, vieja };
   }
 
   /** @param {string} cuenta @returns {Promise<string[]>} */
@@ -373,7 +395,8 @@ export class Cuentas {
       { "Set-Cookie": COOKIE_FUERA });
   }
 
-  // GET /api/cuenta: la de esta sesión, o null. Renueva la cookie una vez al día.
+  // GET /api/cuenta: la de esta sesión, o null. Renueva la cookie una vez al día, y en el
+  // momento si llegó la vieja (la cambia por __Host-sesion: ver COOKIE).
   async ver() {
     const s = await this.sesion();
     if (!s) {
@@ -381,14 +404,15 @@ export class Cuentas {
         tokenDe(this.request) ? { "Set-Cookie": COOKIE_FUERA } : {});
     }
     const cuerpo = { disponible: true, cuenta: await this.publica(s.cuenta, s.creada, s.usuario, s.correo) };
-    if (this.ahora - s.vista < MS_DIA) return this.json(cuerpo);
+    const igual = () => s.vieja ? this.conSesion(cuerpo, s.token) : this.json(cuerpo);
+    if (this.ahora - s.vista < MS_DIA) return igual();
     try {
       await this.guardar([
         this.db.prepare("UPDATE sesiones SET vista = ?2 WHERE hash = ?1").bind(s.hash, this.ahora),
         this.db.prepare("UPDATE cuentas SET vista = ?2 WHERE id = ?1").bind(s.cuenta, this.ahora),
       ]);
     } catch (e) {
-      if (e instanceof SinPresupuesto) return this.json(cuerpo);   // se renueva otro día
+      if (e instanceof SinPresupuesto) return igual();   // se renueva otro día
       throw e;
     }
     return this.conSesion(cuerpo, s.token);
